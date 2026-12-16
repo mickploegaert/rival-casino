@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120b36"/><stop offset="1" stop-color="#4b1a9a"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a6"/><stop offset="1" stop-color="#c4851c"/></linearGradient><radialGradient id="o" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f2e8ff"/><stop offset="1" stop-color="#6540d9"/></radialGradient><radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd76b" stop-opacity=".45"/><stop offset="1" stop-color="#ffd76b" stop-opacity="0"/></radialGradient></defs>
-<rect width="300" height="400" fill="url(#bg)"/>
-<g fill="#0c0820" opacity=".9"><path d="M0 330 V250 h20 v-20 h12 v20 h14 V200 h10 v-14 h10 v14 h10 v50 h20 V270 H130 V330 Z"/><path d="M170 330 V240 h18 v-30 l12 -18 l12 18 v30 h18 V200 l14 -22 l14 22 v40 h20 v-24 h12 V330 Z"/></g>
-<path d="M0 330 Q150 300 300 330 V400 H0 Z" fill="#0c0820"/>
-<circle cx="150" cy="150" r="90" fill="url(#gl)"/>
-<g transform="translate(150 150)"><path d="M-62 -14 L-32 16 L0 -40 L32 16 L62 -14 L50 50 H-50 Z" fill="url(#c)" stroke="#8a5a10" stroke-width="3" stroke-linejoin="round"/><rect x="-50" y="44" width="100" height="18" rx="4" fill="url(#c)" stroke="#8a5a10" stroke-width="2"/><circle cx="0" cy="20" r="10" fill="#9565ff"/><circle cx="-28" cy="32" r="7" fill="#4fa3ff"/><circle cx="28" cy="32" r="7" fill="#4fa3ff"/></g>
-<circle cx="70" cy="80" r="22" fill="url(#o)"/><circle cx="240" cy="230" r="16" fill="url(#o)"/>
-<g font-family="Space Grotesk, Arial, sans-serif" font-weight="900" text-anchor="middle" fill="#fff"><text x="70" y="87" font-size="17">25×</text><text x="240" y="236" font-size="13">5×</text></g>
-</svg>

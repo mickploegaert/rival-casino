@@ -59,7 +59,7 @@ export function GameFrame({ slug }: { slug: string }) {
             <img src={`/games/${slug}.svg`} alt="" className="info-art" />
             <div>
               <h1>{g.name}</h1>
-              <p className="mut small">RIVAL {g.kind === 'slot' ? 'Slots' : 'Originals'} · <span className="dot" />{playing[slug] ?? 0} playing</p>
+              <p className="mut small">RIVAL Originals · <span className="dot" />{playing[slug] ?? 0} playing</p>
               <Follow slug={slug} />
             </div>
           </div>

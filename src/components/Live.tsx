@@ -36,7 +36,7 @@ function BetTable({ url, game }: { url: string; game?: string }) {
         <thead><tr><th>Game</th><th>User</th><th>Time</th><th className="r">Bet amount</th><th className="r">Multiplier</th><th className="r">Payout</th></tr></thead>
         <tbody>{bets.slice(0, 15).map(b => (
           <tr key={b.id}>
-            <td><span className="tg"><img src={`/games/${b.game}.svg`} alt="" />{gameBySlug(b.game)?.name ?? b.game}</span></td><td>{b.name}</td>
+            <td><span className="tg"><img src={`/games/${b.game}.svg`} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />{gameBySlug(b.game)?.name ?? b.game}</span></td><td>{b.name}</td>
             <td className="mut">{new Date(b.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
             <td className="r">{fmt(b.wager)}</td><td className="r">{x(b.multiplier)}</td>
             <td className={`r ${b.payout > b.wager ? 'win' : 'loss'}`}>{b.payout > b.wager ? '+' : ''}{fmt(b.payout - b.wager)}</td>

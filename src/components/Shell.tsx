@@ -7,10 +7,10 @@ import { Icon } from './icons';
 import { ChatSidebar } from './Chat';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
-import { ORIGINALS, SLOT_GAMES } from '@/lib/games';
+import { ORIGINALS } from '@/lib/games';
 import { LICENCE } from '@/lib/compliance';
 
-const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/slots', 'Slots', 'slots'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
+const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'slots'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
 const INSIDE = [['/fairness', 'Fairness', 'fair'], ['/history', 'My bets', 'bets'], ['/responsible', 'Responsible play', 'care']] as const;
 
 const stored = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } };
@@ -32,7 +32,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Icon name={icon} /><span>{label}</span>
     </Link>
   );
-  const section = path === '/slots' || SLOT_GAMES.some(g => path === `/games/${g.slug}`) ? 'slots' : path === '/' ? 'home' : 'originals';
+  const section = path.startsWith('/casino') ? 'casino' : path === '/' ? 'home' : 'originals';
 
   return (
     <div className={`shell ${collapsed ? 'collapsed' : ''} ${chat ? 'chat-open' : ''}`}>
@@ -42,13 +42,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="side-toggles">
             <Link href="/" className={section === 'home' ? 'on' : ''} aria-label="Home" title="Home"><Icon name="home" /></Link>
             <Link href="/originals" className={section === 'originals' ? 'on' : ''} aria-label="Originals" title="Originals"><Icon name="originals" /></Link>
-            <Link href="/slots" className={section === 'slots' ? 'on' : ''} aria-label="Slots" title="Slots"><Icon name="slots" /></Link>
+            <Link href="/casino" className={section === 'casino' ? 'on' : ''} aria-label="Casino" title="Casino"><Icon name="slots" /></Link>
           </div>
           <nav className="side-nav">
             <p className="side-title">Originals</p>
             {ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}
-            <p className="side-title">Slots</p>
-            {SLOT_GAMES.map(g => link(`/games/${g.slug}`, g.name, 'slots'))}
+            <p className="side-title">Casino</p>
+            {link('/casino', 'Slots', 'slots')}
             <p className="side-title">Rewards</p>
             {link('/race', 'Ladder race', 'race')}
             <p className="side-title">Inside</p>
@@ -122,7 +122,7 @@ function Footer() {
           </div>
         </div>
         <div><b>Originals</b>{ORIGINALS.map(g => <Link key={g.slug} href={`/games/${g.slug}`}>{g.name}</Link>)}</div>
-        <div><b>Slots</b>{SLOT_GAMES.map(g => <Link key={g.slug} href={`/games/${g.slug}`}>{g.name}</Link>)}<Link href="/slots">All slots</Link></div>
+        <div><b>Casino</b><Link href="/casino">Slots</Link></div>
         <div><b>Community</b><Link href="/race">Ladder race</Link><Link href="/games/duel">Open duels</Link><span>Live chat</span></div>
         <div><b>About</b><Link href="/fairness">Provably fair</Link><Link href="/history">My bets</Link><span>Payments: disabled</span></div>
         <div><b>Play safe</b><Link href="/responsible">Responsible play</Link><Link href="/responsible#breaks">Take a break</Link><a href="https://www.loketkansspel.nl" target="_blank" rel="noreferrer">Loket Kansspel (NL)</a><span className="age">18+</span></div>

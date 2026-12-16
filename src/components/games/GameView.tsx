@@ -6,11 +6,10 @@ import Mines from './Mines';
 import Towers from './Towers';
 import Plinko from './Plinko';
 import Duel from './Duel';
-import SlotMachine from './SlotMachine';
+import Blackjack from './Blackjack';
 
 const VIEWS: Record<string, () => React.JSX.Element> = {
-  dice: Dice, limbo: Limbo, crash: Crash, mines: Mines, towers: Towers, plinko: Plinko, duel: Duel,
-  kingdoms: () => <SlotMachine id="kingdoms" />, blades: () => <SlotMachine id="blades" />, sevens: () => <SlotMachine id="sevens" />,
+  dice: Dice, limbo: Limbo, crash: Crash, mines: Mines, towers: Towers, plinko: Plinko, duel: Duel, blackjack: Blackjack,
 };
 
 export function GameView({ slug }: { slug: string }) {

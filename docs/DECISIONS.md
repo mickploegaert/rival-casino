@@ -83,3 +83,9 @@ Each entry: the decision, why, and what would change it. Newest last.
 - Top bar across the page (logo, section links, wallet, chat toggle, Login/Register), a rounded nav pill on the left, chat on the right (a drawer below 1100px). Desktop first; the phone layout is basic.
 - Every game uses one template: the game card with a bottom bar (settings, session stats, fullscreen, Fairness modal), then an info block with the real RTP and house edge, "Games for you" and a bet table (My bets, All bets, High rollers, Race leaderboard).
 - Compliance placeholders live in `src/lib/compliance.ts` (licence text, blocked countries) and `src/proxy.ts` (the geo-blocking hook). The licence text says plainly that RIVAL has no licence.
+
+## 15. Blackjack, own slots removed, Casino tab waits for SlotsLaunch
+
+- Blackjack is a RIVAL Original: infinite deck from the player's seeds (52 independent draws per round, stored with the round), dealer stands on all 17s and peeks, 3:2, double on any two, one split, split aces one card, no insurance. House edge with basic strategy measured at 0.59% over 3 million rounds, so the page says 99.4% RTP.
+- The three RIVAL slots (decision 12) were removed at the owner's request. Old bets on them stay in the history.
+- The Casino tab is for studio demo slots through SlotsLaunch. The credentials sit in `.env.local` (never committed). It is not wired up yet: the SlotsLaunch site and API are blocked by the network filter on the development machine, so its documentation could not be read; no integration is written from guesses (same rule as decision 5).

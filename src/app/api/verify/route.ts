@@ -1,7 +1,6 @@
 import * as fair from '@/games/fair.ts';
 import { PLINKO_ROWS, PLINKO_RISKS, type Risk } from '@/games/plinko-table.ts';
 import { roundPoint } from '@/server/crash.ts';
-import { spin, SLOT_IDS, type SlotId } from '@/games/slots.ts';
 import { UserError } from '@/server/db.ts';
 import { route, body } from '@/server/http.ts';
 
@@ -15,10 +14,10 @@ export const POST = route(async req => {
   if (game === 'crash') return { hash, round: nonce, point: roundPoint(serverSeed, nonce) };
   if (typeof clientSeed !== 'string' || clientSeed.length > 64) throw new UserError('Enter the client seed');
   const s = { serverSeed, clientSeed, nonce };
-  if (SLOT_IDS.includes(game as SlotId)) {
-    const it = fair.floatStream(s);
-    const r = spin(game as SlotId, () => it.next().value);
-    return { hash, multiplier: r.multiplier, ...(r.kind === 'lines' ? { board: r.base.grid, freeSpins: r.free.length } : { tumbles: r.steps.length - 1, orbs: r.orbs, finalBoard: r.steps.at(-1)!.grid.map(c => c.map(x => x.v ? `orb ${x.v}x` : x.s)) }) };
+  if (game === 'blackjack') {
+    const names = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], suits = ['♠', '♥', '♦', '♣'];
+    const deck = fair.blackjackDeck(s).slice(0, 16).map(c => names[c % 13] + suits[Math.floor(c / 13)]);
+    return { hash, cardsInDealOrder: deck, note: 'You, dealer, you, dealer (hole card), then every hit, double, split and dealer card in turn.' };
   }
   switch (game) {
     case 'dice': return { hash, roll: Math.floor(fair.floats(s, 1)[0] * 10001) / 100 };

@@ -94,15 +94,16 @@ test('shared crash: bets only while open, cash-out by server time, losers settle
     assert.equal(r.cashedAt, 1);
     assert.equal(bal(a.id), START_BALANCE);
   }
-  crash.tick(start + 10_000_000);
-  const end = crash.snapshot(start + 10_000_000);
+  const crashed = start + Math.max(1, fair.crashTime(point)) + 1; // a 1.00× round crashes at take-off
+  crash.tick(crashed);
+  const end = crash.snapshot(crashed);
   assert.equal(end.phase, 'crashed');
   assert.equal(end.point, point);
   assert.equal(crash.roundPoint(end.seed!, end.id), point);
   assert.equal(bal(c.id), START_BALANCE - 1000);
   assert.equal(bal(b.id), START_BALANCE - 1000 + (point > 1.01 ? 1010 : 0));
-  crash.tick(start + 10_000_000 + crash.PAUSE_MS);
-  assert.equal(crash.snapshot(start + 10_000_000 + crash.PAUSE_MS).phase, 'betting');
+  crash.tick(crashed + crash.PAUSE_MS);
+  assert.equal(crash.snapshot(crashed + crash.PAUSE_MS).phase, 'betting');
 });
 
 test('pvp duel: stakes held, winner takes 1.98x, cancel refunds, own challenge refused', () => {
@@ -149,18 +150,6 @@ test('refill only when low', () => {
   assert.throws(() => refill(u.id), /10 minutes/);
 });
 
-test('slots settle through the ledger and reproduce from the revealed seed', async () => {
-  const { spin } = await import('../games/slots.ts');
-  const u = user('romeo');
-  const r = play(u.id, { game: 'kingdoms', wager: 1000 }) as { multiplier: number; payout: number; balance: number };
-  assert.equal(r.balance, START_BALANCE - 1000 + r.payout);
-  rotateSeeds(u.id, 'z');
-  const [old] = revealedSeeds(u.id) as { seed: string }[];
-  const it = fair.floatStream({ serverSeed: old.seed, clientSeed: u.client_seed, nonce: 0 });
-  assert.equal(spin('kingdoms', () => it.next().value).multiplier, r.multiplier);
-  assert.throws(() => play(u.id, { game: 'nope', wager: 100 }), /Unknown/);
-});
-
 test('chat: filter, slow mode, replies and reports', async () => {
   const chat = await import('./chat.ts');
   const [a, b, c, d] = ['chat_a', 'chat_b', 'chat_c', 'chat_d'].map(user);
@@ -181,4 +170,28 @@ test('chat: filter, slow mode, replies and reports', async () => {
   assert.equal(chat.report(d.id, id).hidden, true);
   assert.ok(!chat.messages().some(m => m.id === id));
   assert.deepEqual(chat.hiddenSince([id]), [id]);
+});
+
+test('blackjack: stake, double charges extra, settles once, deck reproducible from the revealed seed', () => {
+  const u = user('blackjacker');
+  let r: any = play(u.id, { game: 'blackjack', action: 'start', wager: 1000 });
+  while (r.done) r = play(u.id, { game: 'blackjack', action: 'start', wager: 1000 }); // a dealt blackjack settles at once
+  assert.throws(() => play(u.id, { game: 'blackjack', action: 'start', wager: 1000 }), /open hand/);
+  assert.throws(() => play(u.id, { game: 'blackjack', action: 'fold' }), /Unknown action/);
+  for (let rounds = 0; rounds < 40; rounds++) {
+    if (rounds) r = play(u.id, { game: 'blackjack', action: 'start', wager: 1000 });
+    while (!r.done) {
+      const h = r.hands[r.active];
+      r = play(u.id, { game: 'blackjack', action: r.canDouble && h.total === 11 ? 'double' : h.total < 17 ? 'hit' : 'stand' });
+    }
+    assert.equal(r.over, true);
+    assert.equal(r.balance, bal(u.id));
+  }
+  assert.equal(ledgerSum(u.id), bal(u.id)); // every credit movement is in the ledger
+  const first = db.prepare("SELECT detail, nonce FROM bets WHERE user_id = ? AND game = 'blackjack' ORDER BY id LIMIT 1").get(u.id) as { detail: string; nonce: number };
+  rotateSeeds(u.id, 'zz');
+  const [old] = revealedSeeds(u.id) as { seed: string }[];
+  const deck = fair.blackjackDeck({ serverSeed: old.seed, clientSeed: u.client_seed, nonce: first.nonce });
+  const d = JSON.parse(first.detail);
+  assert.deepEqual([d.player[0][0], d.dealer[0], d.player[0][1], d.dealer[1]], deck.slice(0, 4));
 });

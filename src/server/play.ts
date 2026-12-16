@@ -4,10 +4,10 @@ import { db, tx, UserError } from './db.ts';
 import { ledger, takeSeeds, assertCanPlay } from './account.ts';
 import * as fair from '../games/fair.ts';
 import { PLINKO_ROWS, PLINKO_RISKS, type Risk } from '../games/plinko-table.ts';
-import { spin, SLOT_IDS, type SlotId } from '../games/slots.ts';
+import * as bj from '../games/blackjack.ts';
 
-export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', ...SLOT_IDS] as const;
-export type Game = (typeof GAMES)[number] | SlotId;
+export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', 'blackjack'] as const;
+export type Game = (typeof GAMES)[number];
 type Body = Record<string, unknown>;
 export type Proof = { hash: string; clientSeed: string; nonce: number };
 type Round = { id: number; user_id: number; game: Game; wager: number; state: string; seed_hash: string; client_seed: string; nonce: number };
@@ -54,18 +54,12 @@ function instant(userId: number, game: Game, b: Body) {
     if (game === 'dice') { const r = fair.dice(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, roll: r.roll }, p) }; }
     if (game === 'limbo') { const r = fair.limbo(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, result: r.result }, p) }; }
     if (game === 'plinko') { const r = fair.plinko(s, rows, risk); return { ...r, ...recordBet(userId, game, wager, r.multiplier, { rows, risk, bucket: r.bucket }, p) }; }
-    if (SLOT_IDS.includes(game as SlotId)) {
-      const it = fair.floatStream(s);
-      const r = spin(game as SlotId, () => it.next().value);
-      const feature = r.kind === 'lines' ? r.free.length : r.steps.length - 1;
-      return { ...r, ...recordBet(userId, game, wager, r.multiplier, { feature }, p) };
-    }
     const r = fair.duel(s);
     return { ...r, ...recordBet(userId, game, wager, r.multiplier, { you: r.you, rival: r.rival }, p) };
   });
 }
 
-// ---- Rounds: Mines and Towers keep state between requests ----
+// ---- Rounds: Mines, Towers and Blackjack keep state between requests ----
 
 const roundOf = (userId: number, game: Game) => db.prepare('SELECT * FROM rounds WHERE user_id = ? AND game = ?').get(userId, game) as Round | undefined;
 
@@ -77,6 +71,7 @@ function finish(r: Round, multiplier: number, detail: object) {
 /** What the client may see of an open round: never the mines or traps. */
 function view(r: Round) {
   const st = JSON.parse(r.state);
+  if (r.game === 'blackjack') return bjView(r.wager, st.game as bj.State);
   if (r.game === 'mines') return { wager: r.wager, count: st.count, revealed: st.revealed, multiplier: fair.minesMultiplier(st.count, st.revealed.length), next: fair.minesMultiplier(st.count, st.revealed.length + 1) };
   return { wager: r.wager, doors: st.cols, level: st.picks.length, picks: st.picks, multiplier: fair.towersMultiplier(st.picks.length, st.cols), next: fair.towersMultiplier(st.picks.length + 1, st.cols) };
 }
@@ -130,16 +125,64 @@ function step(userId: number, game: 'mines' | 'towers', action: string, b: Body)
   });
 }
 
+/** Blackjack as the player sees it: the hole card stays hidden until the round is over. */
+function bjView(wager: number, g: bj.State) {
+  const dealer = g.over ? g.dealer : [g.dealer[0]];
+  return {
+    wager, over: g.over, active: g.active, dealer, dealerTotal: bj.total(dealer).total,
+    hands: g.hands.map(h => ({ cards: h.cards, bet: h.bet, total: bj.total(h.cards).total, soft: bj.total(h.cards).soft, done: !!h.done })),
+    canSplit: bj.canSplit(g), canDouble: bj.canDouble(g),
+  };
+}
+
+function blackjack(userId: number, b: Body, now: number) {
+  return tx(() => {
+    let r = roundOf(userId, 'blackjack');
+    if (b.action === 'start') {
+      const wager = wagerOf(b);
+      assertCanPlay(userId);
+      if (r) throw new UserError('Finish your open hand first');
+      const s = takeSeeds(userId);
+      ledger(userId, -wager, 'blackjack bet');
+      const deck = fair.blackjackDeck(s);
+      const g = bj.deal(k => deck[k]);
+      db.prepare('INSERT INTO rounds (user_id, game, wager, state, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?)')
+        .run(userId, 'blackjack', wager, JSON.stringify({ deck, game: g }), s.hash, s.clientSeed, s.nonce, now);
+      r = roundOf(userId, 'blackjack')!;
+    } else {
+      if (!r) throw new UserError('No open hand');
+      const st = JSON.parse(r.state) as { deck: number[]; game: bj.State };
+      const action = String(b.action) as bj.Action;
+      if (!['hit', 'stand', 'double', 'split'].includes(action)) throw new UserError('Unknown action');
+      if (action === 'double' && !bj.canDouble(st.game)) throw new UserError('Double only on your first two cards');
+      if (action === 'split' && !bj.canSplit(st.game)) throw new UserError('You can only split a pair, once');
+      if (action === 'double' || action === 'split') ledger(userId, -r.wager, `blackjack ${action}`); // throws if short
+      st.game = bj.act(st.game, action, k => st.deck[k]);
+      r.state = JSON.stringify(st);
+      db.prepare('UPDATE rounds SET state = ? WHERE id = ?').run(r.state, r.id);
+    }
+    const st = JSON.parse(r.state) as { deck: number[]; game: bj.State };
+    if (!st.game.over) return { done: false, balance: balanceOf(userId), nonce: r.nonce, ...bjView(r.wager, st.game) };
+    const back = bj.payout(st.game), staked = bj.staked(st.game);
+    db.prepare('DELETE FROM rounds WHERE id = ?').run(r.id);
+    const won = Math.floor(r.wager * back);
+    const res = recordBet(userId, 'blackjack', r.wager * staked, Math.floor((back / staked) * 100) / 100,
+      { player: st.game.hands.map(h => h.cards), dealer: st.game.dealer }, { hash: r.seed_hash, clientSeed: r.client_seed, nonce: r.nonce }, won);
+    return { done: true, ...res, ...bjView(r.wager, st.game) };
+  });
+}
+
 export function play(userId: number, b: Body, now = Date.now()) {
+  if (b.game === 'blackjack') return blackjack(userId, b, now);
   const game = b.game as Game;
-  if (game === 'dice' || game === 'limbo' || game === 'plinko' || game === 'duel' || SLOT_IDS.includes(game as SlotId)) return instant(userId, game, b);
+  if (game === 'dice' || game === 'limbo' || game === 'plinko' || game === 'duel') return instant(userId, game, b);
   if (game !== 'mines' && game !== 'towers') throw new UserError('Unknown game');
   return b.action === 'start' ? start(userId, game, b, now) : step(userId, game, String(b.action), b);
 }
 
-/** The open Mines or Towers round, so a page reload resumes it. */
+/** The open Mines, Towers or Blackjack round, so a page reload resumes it. */
 export function openRound(userId: number, game: Game) {
-  const r = game === 'mines' || game === 'towers' ? roundOf(userId, game) : undefined;
+  const r = game === 'mines' || game === 'towers' || game === 'blackjack' ? roundOf(userId, game) : undefined;
   return r ? { done: false, ...view(r) } : null;
 }
 

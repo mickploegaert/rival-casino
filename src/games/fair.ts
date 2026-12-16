@@ -93,3 +93,6 @@ export const crashTime = (multiplier: number) => (Math.log(multiplier) / CRASH_R
 
 /** Credits are integer units (1 credit = 100 units); payouts round down. */
 export const payout = (wager: number, multiplier: number) => Math.floor((wager * Math.round(multiplier * 100)) / 100);
+
+/** Blackjack: 52 independent card draws (infinite deck), more than any round can use. */
+export const blackjackDeck = (s: Seeds) => floats(s, 52).map(f => Math.floor(f * 52));
