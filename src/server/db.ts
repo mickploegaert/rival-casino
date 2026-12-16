@@ -1,6 +1,6 @@
 // Prototype storage: Node's built-in SQLite, one file, zero setup. See docs/DECISIONS.md #7.
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const SCHEMA = `
@@ -131,8 +131,18 @@ const BACKFILL: Record<string, string> = {
   'users.wagered': 'UPDATE users SET wagered = (SELECT COALESCE(SUM(wager), 0) FROM bets WHERE bets.user_id = users.id)',
 };
 
+// Vercel’s app directory is read-only (mkdir data/ throws). /tmp is the writable disk, per instance.
+function dbPath() {
+  if (process.env.RIVAL_DB) return process.env.RIVAL_DB;
+  if (process.env.VERCEL) return '/tmp/rival.db';
+  return 'data/rival.db';
+}
+// shortcut: one sqlite file copied through a private Vercel Blob; two writes at once, last upload wins. Move to Postgres for more than a couple of players.
+const share = () => !!process.env.VERCEL && !!process.env.BLOB_READ_WRITE_TOKEN && process.env.RIVAL_DB !== ':memory:';
+let dirty = false;
+
 function open() {
-  const path = process.env.RIVAL_DB ?? 'data/rival.db';
+  const path = dbPath();
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
@@ -148,7 +158,58 @@ function open() {
 
 // Reuse one connection across Next.js hot reloads.
 const g = globalThis as { __rivalDb?: DatabaseSync };
-export const db = (g.__rivalDb ??= open());
+function connection() { return (g.__rivalDb ??= open()); }
+function reopen() { g.__rivalDb?.close(); g.__rivalDb = undefined; }
+
+/** Writes (including RETURNING) mark the file dirty so the request can upload it. Reads do not. */
+export const db = new Proxy({} as DatabaseSync, {
+  get(_t, key) {
+    const live = connection();
+    if (key === 'prepare') return (sql: string) => {
+      const stmt = live.prepare(sql);
+      if (/^\s*(SELECT|PRAGMA)\b/i.test(sql)) return stmt;
+      return new Proxy(stmt, { get: (s, k) => {
+        const m = s[k as keyof typeof s];
+        if ((k === 'run' || k === 'get' || k === 'all') && typeof m === 'function')
+          return (...args: unknown[]) => { dirty = true; return (m as (...a: unknown[]) => unknown).apply(s, args); };
+        return typeof m === 'function' ? (m as (...a: unknown[]) => unknown).bind(s) : m;
+      } });
+    };
+    const v = live[key as keyof DatabaseSync];
+    return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(live) : v;
+  },
+});
+
+const BLOB = 'rival.db';
+
+/** Pulls the shared database onto this instance. A missing blob just means this is the first account. */
+export async function loadSharedDb() {
+  if (!share() || dirty) return;
+  try {
+    const { get, BlobNotFoundError } = await import('@vercel/blob');
+    const res = await get(BLOB, { access: 'private', useCache: false }).catch(e => { if (e instanceof BlobNotFoundError) return null; throw e; });
+    if (!res || res.statusCode !== 200 || !res.stream) return;
+    const path = dbPath();
+    reopen();
+    rmSync(path + '-wal', { force: true });
+    rmSync(path + '-shm', { force: true });
+    writeFileSync(path, Buffer.from(await new Response(res.stream).arrayBuffer()));
+  } catch (e) { console.error('db load', e); }
+}
+
+/** Uploads the database after a write so the next instance still has the account. */
+export async function saveSharedDb() {
+  if (!share() || !dirty) return;
+  try {
+    const { put } = await import('@vercel/blob');
+    connection().exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    await put(BLOB, readFileSync(/*turbopackIgnore: true*/ dbPath()), {
+      access: 'private', addRandomSuffix: false, allowOverwrite: true,
+      contentType: 'application/octet-stream', cacheControlMaxAge: 60,
+    });
+    dirty = false;
+  } catch (e) { console.error('db save', e); }
+}
 
 /** Runs fn in one write transaction; any throw rolls everything back. */
 export function tx<T>(fn: () => T): T {

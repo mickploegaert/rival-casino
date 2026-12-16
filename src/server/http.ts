@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { UserError } from './db.ts';
+import { loadSharedDb, saveSharedDb, UserError } from './db.ts';
 import { userByToken, type User } from './account.ts';
 
 export const SESSION = 'rival_session';
@@ -12,6 +12,7 @@ export async function currentUser() {
 export function route(fn: (req: Request, user: User | null) => unknown, needsUser = true) {
   return async (req: Request) => {
     try {
+      await loadSharedDb();
       const origin = req.headers.get('origin');
       if (req.method !== 'GET' && origin && new URL(origin).host !== req.headers.get('host'))
         return Response.json({ error: 'Cross-site request refused' }, { status: 403 });
@@ -22,6 +23,8 @@ export function route(fn: (req: Request, user: User | null) => unknown, needsUse
       if (e instanceof UserError) return Response.json({ error: e.message }, { status: 400 });
       console.error(e);
       return Response.json({ error: 'Something went wrong' }, { status: 500 });
+    } finally {
+      await saveSharedDb();
     }
   };
 }

@@ -1,9 +1,11 @@
 import { snapshot, startLoop } from '@/server/crash.ts';
+import { loadSharedDb } from '@/server/db.ts';
 
 export const dynamic = 'force-dynamic';
 
 // Server-sent events: the round state five times a second. The browser animates between updates.
-export function GET(req: Request) {
+export async function GET(req: Request) {
+  await loadSharedDb();
   startLoop(); // first request starts the round loop, never the build
   const enc = new TextEncoder();
   let timer: ReturnType<typeof setInterval>;
