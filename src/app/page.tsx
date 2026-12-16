@@ -1,6 +1,6 @@
 'use client';
 import { Hero, HomeBackground } from '@/components/Hero';
-import { GameCard, FairCard } from '@/components/GameCard';
+import { GameCard } from '@/components/GameCard';
 import { SlotRows } from '@/components/SlotLobby';
 import { useStats } from '@/components/Stats';
 import { ORIGINALS } from '@/lib/games';
@@ -15,7 +15,6 @@ export default function Home() {
         <h2 className="wordmark">RIVAL <span>Originals</span></h2>
         <div className="game-grid originals-grid">
           {ORIGINALS.map(g => <GameCard key={g.slug} g={g} playing={playing[g.slug] ?? 0} />)}
-          <FairCard />
         </div>
       </section>
       <SlotRows />

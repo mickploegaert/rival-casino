@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { floats, hashSeed, dice, limbo, crashPoint, mines, minesMultiplier, plinko, towers, towersMultiplier } from './fair.ts';
+import { floats, hashSeed, dice, limbo, crashPoint, mines, minesMultiplier, plinko, towers, towersMultiplier, bullPath, bullSettle, TOWER_LEVELS, BULL_TICKS } from './fair.ts';
 import { plinkoTable, plinkoOdds, PLINKO_ROWS, PLINKO_RISKS } from './plinko-table.ts';
 
 const seeds = (nonce: number) => ({ serverSeed: 'a'.repeat(64), clientSeed: 'rival', nonce });
@@ -61,8 +61,11 @@ test('every plinko table returns between 98% and 99%, and paths match buckets', 
 });
 
 test('towers bombs are in range and multiplier compounds', () => {
-  assert.ok(towers(seeds(4)).every(c => c >= 0 && c < 4));
-  assert.ok(towers(seeds(4), 2).every(c => c === 0 || c === 1));
+  assert.equal(towers(seeds(4)).length, TOWER_LEVELS);
+  assert.ok(towers(seeds(4)).every(f => f.length === 1 && f[0] >= 0 && f[0] < 4));
+  assert.ok(towers(seeds(4), 2).every(f => f[0] === 0 || f[0] === 1));
+  for (let n = 0; n < 50; n++) assert.ok(towers(seeds(n), 4, 3).every(f => f.length === 3 && new Set(f).size === 3 && f.every(c => c >= 0 && c < 4))); // master: 3 distinct traps
+  assert.equal(towersMultiplier(9, 4, 3), Math.floor(0.99 * 4 ** 9 * 100) / 100);
   assert.equal(towersMultiplier(1, 2), 1.98); // hard: 0.99 * 2
   assert.equal(towersMultiplier(0), 0.99);
   assert.equal(towersMultiplier(2), 1.76); // 0.99 * (4/3)^2
@@ -77,4 +80,20 @@ test('duel returns about 99% and crash curve inverts', async () => {
   assert.equal(crashAt(crashTime(2)), 2);
   assert.equal(payout(1000, 1.98), 1980);
   assert.equal(payout(333, 1.5), 499);
+});
+
+test('bull run: path has no drift, busts and targets settle at the right tick, return is about 99%', () => {
+  const path = bullPath(seeds(1));
+  assert.equal(path.length, BULL_TICKS + 1);
+  assert.ok(path.slice(1).every((p, i) => Math.abs(p / path[i] - 1) <= 0.005 + 1e-12));
+  const flat = [1000, 1000, 1000];
+  assert.equal(bullSettle(flat, 2, 50, true).multiplier, 0.99);
+  assert.deepEqual(bullSettle([1000, 990, 1010], 2, 100, true), { tick: 1, multiplier: 0, bust: true, hit: false }); // -1% at 100x busts on tick 1
+  assert.equal(bullSettle([1000, 1001, 1020], 2, 100, true, 2).tick, 2);
+  assert.equal(bullSettle([1000, 1001, 1020], 2, 100, true, 2).multiplier, 2);
+  // Holding to the end: the average return over many paths is the 99% RTP (the price has no drift).
+  let sum = 0; const n = 4000;
+  for (let i = 0; i < n; i++) sum += bullSettle(bullPath(seeds(i)), BULL_TICKS, 10, i % 2 === 0).multiplier;
+  console.log('bull run return at 10x', sum / n);
+  assert.ok(Math.abs(sum / n - 0.99) < 0.02, `return ${sum / n}`);
 });

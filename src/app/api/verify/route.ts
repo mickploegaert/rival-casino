@@ -29,7 +29,8 @@ export const POST = route(async req => {
     }
     case 'duel': return { hash, ...fair.duel(s) };
     case 'mines': return { hash, mines: fair.mines(s, Math.min(24, Math.max(1, Number(b.mines) || 3))) };
-    case 'towers': return { hash, traps: fair.towers(s, [2, 3, 4].includes(Number(b.doors)) ? Number(b.doors) : 4) };
+    case 'towers': { const d = fair.TOWER_DIFFS[b.difficulty as fair.TowerDiff] ?? fair.TOWER_DIFFS.easy; return { hash, traps: fair.towers(s, d[0], d[1]) }; }
+    case 'bullrun': return { hash, path: fair.bullPath(s).map(p => Math.round(p * 100) / 100) };
     default: throw new UserError('Unknown game');
   }
 }, false);

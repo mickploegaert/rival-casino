@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import type { GameInfo } from '@/lib/games';
-import { GameCard, FairCard } from './GameCard';
+import { GameCard } from './GameCard';
 import { Icon } from './icons';
 import { useStats } from './Stats';
 
@@ -27,5 +27,5 @@ export function GameRow({ title, icon, games, href }: { title: string; icon: str
 /** Originals grid: five per row on desktop, the fairness tile last. */
 export function GameGrid({ games }: { games: GameInfo[] }) {
   const { playing } = useStats();
-  return <div className="game-grid originals-grid">{games.map(g => <GameCard key={g.slug} g={g} playing={playing[g.slug] ?? 0} />)}{games.length > 1 && <FairCard />}</div>;
+  return <div className="game-grid originals-grid">{games.map(g => <GameCard key={g.slug} g={g} playing={playing[g.slug] ?? 0} />)}</div>;
 }

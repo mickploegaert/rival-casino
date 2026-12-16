@@ -2,7 +2,7 @@
 import {
   House, TrendingUp, Swords, Gem, Triangle, Dices, Rocket, Castle, Trophy, ShieldCheck, ReceiptText, HeartHandshake, Menu,
   Cherry, Sparkles, Spade, MessageSquare, X, SendHorizontal, Search, ChevronRight, Settings, ChartColumn, Maximize,
-  Star, Users, Keyboard, Volume2, VolumeX, Gift, Clock, Plus, Hand, Split, CopyPlus, Flag, type LucideIcon,
+  Star, Users, Keyboard, Volume2, VolumeX, Gift, Clock, Plus, Hand, Split, CopyPlus, Flag, ChartCandlestick, type LucideIcon,
 } from 'lucide-react';
 
 const L: Record<string, LucideIcon> = {
@@ -10,7 +10,7 @@ const L: Record<string, LucideIcon> = {
   towers: Castle, race: Trophy, fair: ShieldCheck, bets: ReceiptText, care: HeartHandshake, menu: Menu, slots: Cherry,
   originals: Sparkles, blackjack: Spade, chat: MessageSquare, close: X, send: SendHorizontal, search: Search, chevron: ChevronRight,
   settings: Settings, stats: ChartColumn, expand: Maximize, star: Star, users: Users, keyboard: Keyboard, sound: Volume2,
-  mute: VolumeX, gift: Gift, clock: Clock, hit: Plus, stand: Hand, split: Split, double: CopyPlus, surrender: Flag,
+  mute: VolumeX, gift: Gift, clock: Clock, hit: Plus, stand: Hand, split: Split, double: CopyPlus, surrender: Flag, bullrun: ChartCandlestick,
 };
 // Our own line icons where Lucide has nothing that fits, drawn on the same 24px grid and stroke.
 const DRAWN: Record<string, React.ReactNode> = {

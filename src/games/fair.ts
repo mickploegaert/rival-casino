@@ -74,12 +74,42 @@ export function plinko(s: Seeds, rows = 8, risk: Risk = 'medium') {
   return { path, bucket, multiplier: plinkoTable(rows, risk)[bucket] };
 }
 
-/** Towers: `levels` rows of `cols` doors, one trap per row. Returns the trap column per row.
- *  Difficulty is the door count: easy 4, medium 3, hard 2. */
-export function towers(s: Seeds, cols = 4, levels = 8) {
-  return floats(s, levels).map(f => Math.floor(f * cols));
+/** Towers: difficulty sets the doors per floor and how many of them are traps. */
+export const TOWER_DIFFS = { easy: [4, 1], medium: [3, 1], hard: [2, 1], expert: [3, 2], master: [4, 3] } as const;
+export type TowerDiff = keyof typeof TOWER_DIFFS;
+export const TOWER_LEVELS = 9;
+/** Trap columns per floor: a partial Fisher–Yates over the doors of each floor, one float per trap. */
+export function towers(s: Seeds, cols = 4, traps = 1, levels = TOWER_LEVELS): number[][] {
+  const f = floats(s, levels * traps);
+  let k = 0;
+  return Array.from({ length: levels }, () => {
+    const d = Array.from({ length: cols }, (_, i) => i);
+    for (let i = 0; i < traps; i++) { const j = i + Math.floor(f[k++] * (cols - i)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d.slice(0, traps).sort((a, b) => a - b);
+  });
 }
-export const towersMultiplier = (cleared: number, cols = 4) => floor2(RTP * (cols / (cols - 1)) ** cleared);
+export const towersMultiplier = (cleared: number, cols = 4, traps = 1) => floor2(RTP * (cols / (cols - traps)) ** cleared);
+
+/** Bull Run: a price that starts at 1000 and moves up or down by up to 0.5% every tick, with no drift (each step averages zero). */
+export const BULL_TICKS = 120, BULL_TICK_MS = 250, BULL_MAX = 10_000;
+export function bullPath(s: Seeds, ticks = BULL_TICKS) {
+  let p = 1000;
+  return [p, ...floats(s, ticks).map(f => (p = p * (1 + (f - 0.5) * 0.01)))];
+}
+/**
+ * Settles a Bull Run bet up to tick `upto`: busts at the first tick where the move against you eats the stake,
+ * cashes out at the first tick that reaches `target` (paid at the target, as in Crash), else pays the value at `upto`.
+ * Value = RTP × (1 + leverage × move in your direction).
+ */
+export function bullSettle(path: number[], upto: number, leverage: number, up: boolean, target = 0) {
+  const value = (i: number) => 1 + leverage * (up ? 1 : -1) * (path[i] / path[0] - 1);
+  for (let i = 1; i <= upto; i++) {
+    const v = value(i);
+    if (v <= 0) return { tick: i, multiplier: 0, bust: true, hit: false };
+    if (target && RTP * v >= target) return { tick: i, multiplier: Math.min(BULL_MAX, target), bust: false, hit: true };
+  }
+  return { tick: upto, multiplier: Math.min(BULL_MAX, floor2(RTP * value(upto))), bust: false, hit: false };
+}
 
 /** Rival Duel: you and the rival each roll 0.00–100.00; higher wins 1.98×, a tie returns the stake. */
 export function duel(s: Seeds) {

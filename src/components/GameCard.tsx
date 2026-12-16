@@ -1,11 +1,6 @@
 import Link from 'next/link';
 import { artOf, POSTER_ART, type GameInfo } from '@/lib/games';
 
-/** Ninth tile of the Originals grid, so it fills as 5 + 4. */
-export const FairCard = () => (
-  <Link href="/fairness" className="card-wrap fair-card"><span className="game-card fair-inner"><span className="fair-icon" aria-hidden="true">✓</span><b>Every result provable</b><small>Check any bet with your own seeds</small></span></Link>
-);
-
 /** Portrait card: art, colour glow on hover, honest RTP pill, optional live and player count. */
 export function GameCard({ g, playing }: { g: GameInfo; playing?: number }) {
   return (

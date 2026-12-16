@@ -7,15 +7,15 @@ import { PLINKO_ROWS, PLINKO_RISKS, type Risk } from '../games/plinko-table.ts';
 import * as bj from '../games/blackjack.ts';
 import { announceWin } from './chat.ts';
 
-export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', 'blackjack'] as const;
+export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', 'blackjack', 'bullrun'] as const;
 export type Game = (typeof GAMES)[number];
 type Body = Record<string, unknown>;
 export type Proof = { hash: string; clientSeed: string; nonce: number };
-type Round = { id: number; user_id: number; game: Game; wager: number; state: string; seed_hash: string; client_seed: string; nonce: number };
+type Round = { id: number; user_id: number; game: Game; wager: number; state: string; seed_hash: string; client_seed: string; nonce: number; created_at: number };
 
 const MIN_BET = 10; // 0.10 credits
 const MAX_BET = 100_000_000; // 1,000,000 credits
-const TOWER_DOORS = [2, 3, 4];
+const TOWER_DIFFS = Object.keys(fair.TOWER_DIFFS) as fair.TowerDiff[];
 
 export function wagerOf(b: Body) {
   const w = b.wager;
@@ -77,19 +77,28 @@ function view(r: Round) {
   const st = JSON.parse(r.state);
   if (r.game === 'blackjack') return bjView(r.wager, { side: { pair: 0, trio: 0 }, ins: 0, ...st } as BjRound);
   if (r.game === 'mines') return { wager: r.wager, count: st.count, revealed: st.revealed, multiplier: fair.minesMultiplier(st.count, st.revealed.length), next: fair.minesMultiplier(st.count, st.revealed.length + 1) };
-  return { wager: r.wager, doors: st.cols, level: st.picks.length, picks: st.picks, multiplier: fair.towersMultiplier(st.picks.length, st.cols), next: fair.towersMultiplier(st.picks.length + 1, st.cols) };
+  if (r.game === 'bullrun') return bullView(r, st, Date.now());
+  const t = towerState(st);
+  return { wager: r.wager, difficulty: t.diff, doors: t.cols, traps: t.traps, levels: t.bombs.length, level: t.picks.length, picks: t.picks,
+    multiplier: fair.towersMultiplier(t.picks.length, t.cols, t.traps), next: fair.towersMultiplier(t.picks.length + 1, t.cols, t.traps) };
+}
+/** Rounds opened before difficulties existed stored one trap column per floor. */
+function towerState(st: any) {
+  if (typeof st.bombs[0] === 'number') { st.bombs = st.bombs.map((c: number) => [c]); st.traps = 1; st.diff = ({ 4: 'easy', 3: 'medium', 2: 'hard' } as Record<number, string>)[st.cols]; }
+  return st as { diff: fair.TowerDiff; cols: number; traps: number; bombs: number[][]; picks: number[] };
 }
 
 function start(userId: number, game: 'mines' | 'towers', b: Body, now: number) {
   const wager = wagerOf(b);
   const count = game === 'mines' ? num(b, 'mines', 1, 24, true) : 0;
-  const cols = game === 'towers' ? oneOf(b, 'doors', TOWER_DOORS, 4) : 0;
+  const diff = game === 'towers' ? oneOf<fair.TowerDiff>(b, 'difficulty', TOWER_DIFFS, 'easy') : 'easy';
+  const [cols, traps] = fair.TOWER_DIFFS[diff];
   return tx(() => {
     assertCanPlay(userId);
     if (roundOf(userId, game)) throw new UserError('Finish your open round first');
     const s = takeSeeds(userId);
     ledger(userId, -wager, `${game} bet`);
-    const state = game === 'mines' ? { count, mines: fair.mines(s, count), revealed: [] } : { cols, bombs: fair.towers(s, cols), picks: [] };
+    const state = game === 'mines' ? { count, mines: fair.mines(s, count), revealed: [] } : { diff, cols, traps, bombs: fair.towers(s, cols, traps), picks: [] };
     db.prepare('INSERT INTO rounds (user_id, game, wager, state, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?)')
       .run(userId, game, wager, JSON.stringify(state), s.hash, s.clientSeed, s.nonce, now);
     return { done: false, balance: balanceOf(userId), nonce: s.nonce, ...view(roundOf(userId, game)!) };
@@ -116,16 +125,60 @@ function step(userId: number, game: 'mines' | 'towers', action: string, b: Body)
       return save();
     }
 
+    const t = towerState(st);
+    const detail = () => ({ difficulty: t.diff, doors: t.cols, bombs: t.bombs, picks: t.picks });
     if (action === 'cashout') {
-      if (!st.picks.length) throw new UserError('Climb one level first');
-      return { ...finish(r, fair.towersMultiplier(st.picks.length, st.cols), { doors: st.cols, bombs: st.bombs, picks: st.picks }), bombs: st.bombs };
+      if (!t.picks.length) throw new UserError('Climb one level first');
+      return { ...finish(r, fair.towersMultiplier(t.picks.length, t.cols, t.traps), detail()), bombs: t.bombs };
     }
-    const col = num(b, 'col', 0, st.cols - 1, true);
-    const level = st.picks.length;
-    st.picks.push(col);
-    if (st.bombs[level] === col) return { ...finish(r, 0, { doors: st.cols, bombs: st.bombs, picks: st.picks }), bombs: st.bombs };
-    if (st.picks.length === st.bombs.length) return { ...finish(r, fair.towersMultiplier(st.picks.length, st.cols), { doors: st.cols, bombs: st.bombs, picks: st.picks }), bombs: st.bombs };
+    const col = num(b, 'col', 0, t.cols - 1, true);
+    const level = t.picks.length;
+    t.picks.push(col);
+    if (t.bombs[level].includes(col)) return { ...finish(r, 0, detail()), bombs: t.bombs };
+    if (t.picks.length === t.bombs.length) return { ...finish(r, fair.towersMultiplier(t.picks.length, t.cols, t.traps), detail()), bombs: t.bombs };
     return save();
+  });
+}
+
+// ---- Bull Run: the price runs on the server clock; the client only sees ticks that have already happened ----
+
+type BullState = { leverage: number; up: boolean; target: number; path: number[] };
+const tickAt = (r: Round, now: number) => Math.min(fair.BULL_TICKS, Math.floor((now - r.created_at) / fair.BULL_TICK_MS));
+function bullView(r: Round, st: BullState, now: number) {
+  const t = tickAt(r, now);
+  const live = fair.bullSettle(st.path, t, st.leverage, st.up);
+  return { wager: r.wager, leverage: st.leverage, up: st.up, target: st.target, tick: t, ticks: fair.BULL_TICKS, tickMs: fair.BULL_TICK_MS, path: st.path.slice(0, t + 1), multiplier: live.multiplier };
+}
+/** Settles the round if it is already decided (bust, target or the last tick); `close` cashes out now. */
+function bullCheck(r: Round, now: number, close: boolean) {
+  const st = JSON.parse(r.state) as BullState;
+  const t = tickAt(r, now);
+  const res = fair.bullSettle(st.path, t, st.leverage, st.up, st.target);
+  if (!(res.bust || res.hit || close || t >= fair.BULL_TICKS)) return { done: false, ...bullView(r, st, now) };
+  const detail = { leverage: st.leverage, up: st.up, target: st.target, tick: res.tick, bust: res.bust, path: st.path.slice(0, res.tick + 1) };
+  return { ...finish(r, res.multiplier, detail), ...detail, ticks: fair.BULL_TICKS, tickMs: fair.BULL_TICK_MS };
+}
+function bullrun(userId: number, b: Body, now: number) {
+  if (b.action === 'start') {
+    const wager = wagerOf(b);
+    const leverage = num(b, 'leverage', 1, 1000, true);
+    const up = oneOf(b, 'dir', ['up', 'down'] as const, 'up') === 'up';
+    const target = b.target === undefined || b.target === 0 ? 0 : num(b, 'target', 1.01, fair.BULL_MAX);
+    return tx(() => {
+      assertCanPlay(userId);
+      if (roundOf(userId, 'bullrun')) throw new UserError('Finish your open bet first');
+      const s = takeSeeds(userId);
+      ledger(userId, -wager, 'bullrun bet');
+      const state: BullState = { leverage, up, target, path: fair.bullPath(s) };
+      db.prepare('INSERT INTO rounds (user_id, game, wager, state, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?)')
+        .run(userId, 'bullrun', wager, JSON.stringify(state), s.hash, s.clientSeed, s.nonce, now);
+      return { done: false, balance: balanceOf(userId), nonce: s.nonce, ...bullView(roundOf(userId, 'bullrun')!, state, now) };
+    });
+  }
+  return tx(() => {
+    const r = roundOf(userId, 'bullrun');
+    if (!r) throw new UserError('No open bet');
+    return bullCheck(r, now, b.action === 'cashout');
   });
 }
 
@@ -202,6 +255,7 @@ function blackjack(userId: number, b: Body, now: number) {
 
 export function play(userId: number, b: Body, now = Date.now()) {
   if (b.game === 'blackjack') return blackjack(userId, b, now);
+  if (b.game === 'bullrun') return bullrun(userId, b, now);
   const game = b.game as Game;
   if (game === 'dice' || game === 'limbo' || game === 'plinko' || game === 'duel') return instant(userId, game, b);
   if (game !== 'mines' && game !== 'towers') throw new UserError('Unknown game');
@@ -210,7 +264,8 @@ export function play(userId: number, b: Body, now = Date.now()) {
 
 /** The open Mines, Towers or Blackjack round, so a page reload resumes it. */
 export function openRound(userId: number, game: Game) {
-  const r = game === 'mines' || game === 'towers' || game === 'blackjack' ? roundOf(userId, game) : undefined;
+  const r = game === 'mines' || game === 'towers' || game === 'blackjack' || game === 'bullrun' ? roundOf(userId, game) : undefined;
+  if (r?.game === 'bullrun') { const res = tx(() => bullCheck(r, Date.now(), false)); return res.done ? null : res; } // a finished run is settled, not resumed
   return r ? { done: false, ...view(r) } : null;
 }
 

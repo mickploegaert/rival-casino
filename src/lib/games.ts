@@ -19,13 +19,17 @@ export const GAMES: GameInfo[] = [
     about: 'Choose a number. Roll above it to win; the higher the target, the bigger the payout.' },
   { slug: 'limbo', name: 'Limbo', line: 'Name a multiplier. Hope it holds.', kind: 'original', rtp: 99, color: '#38D3E8', tags: ['Fast'],
     about: 'Pick a target multiplier. If the result reaches it, you win your bet times the target.' },
-  { slug: 'towers', name: 'Towers', line: 'Climb eight floors. Pick the safe door.', kind: 'original', rtp: 99, color: '#FFB347', tags: ['Strategy'],
-    about: 'Each floor has one trap. Pick a safe door to climb and grow the multiplier; cash out any time.' },
+  { slug: 'towers', name: 'Towers', line: 'Climb nine floors with Yumi. Five difficulties, up to 259,000×.', kind: 'original', rtp: 99, color: '#FFB347', tags: ['Strategy'],
+    about: 'Nine floors. Easy, Medium and Hard hide one trap behind 4, 3 or 2 doors; Expert hides two of 3, Master three of 4. Pick a safe door to climb and grow the multiplier; cash out any time. Each floor multiplies by doors ÷ safe doors before the 1% edge.' },
+  { slug: 'bullrun', name: 'Bull Run', line: 'Up or down? Pick a side, add leverage, sell in time.', kind: 'original', rtp: 99, color: '#2FD6A0', isNew: true, tags: ['Trading', 'Fast'],
+    about: 'A price starts at 1,000 and ticks four times a second for 30 seconds, up or down by up to 0.5% with no drift. Bet Up or Down with 1× to 1,000× leverage: you win leverage times the move, and you bust when the move against you eats your stake (10% at 10×, 1% at 100×). Sell any time, or set an auto sell multiplier. Still open after 30 seconds? It sells at the last tick. The price path is fixed by your seeds when you bet.' },
 ];
 export const ORIGINALS = GAMES;
 
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug);
 
 /** Games with the new finished card art (frame and name baked in, public/games/<slug>.webp). The rest still use their SVG. */
-export const POSTER_ART = new Set(['crash', 'duel', 'blackjack', 'mines', 'plinko', 'dice', 'limbo', 'towers']);
-export const artOf = (slug: string) => POSTER_ART.has(slug) ? `/games/${slug}.webp` : `/games/${slug}.svg`;
+const ART: Record<string, string> = Object.fromEntries(['crash', 'duel', 'blackjack', 'mines', 'plinko', 'dice', 'limbo', 'towers'].map(s => [s, `/games/${s}.webp`]));
+ART.bullrun = '/games/bullrun-card.svg'; // drawn placeholder until there is a rendered card like the others
+export const POSTER_ART = new Set(Object.keys(ART));
+export const artOf = (slug: string) => ART[slug] ?? `/games/${slug}.svg`;

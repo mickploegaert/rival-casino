@@ -124,8 +124,10 @@ test('pvp duel: stakes held, winner takes 1.98x, cancel refunds, own challenge r
 
 test('towers difficulty and plinko rows are validated', () => {
   const u = user('quebec');
-  const t = play(u.id, { game: 'towers', action: 'start', wager: 100, doors: 2 }) as { doors: number };
+  assert.throws(() => play(u.id, { game: 'towers', action: 'start', wager: 100, difficulty: 'insane' }), /difficulty/);
+  const t = play(u.id, { game: 'towers', action: 'start', wager: 100, difficulty: 'hard' }) as { doors: number; levels: number };
   assert.equal(t.doors, 2);
+  assert.equal(t.levels, 9);
   assert.throws(() => play(u.id, { game: 'towers', action: 'pick', col: 2 }), /col/);
   assert.throws(() => play(u.id, { game: 'plinko', wager: 100, rows: 10 }), /rows/);
   const p = play(u.id, { game: 'plinko', wager: 100, rows: 16, risk: 'high' }) as { path: number[] };
@@ -254,4 +256,26 @@ test('profile pictures: real images only, size capped, removable', async () => {
   assert.throws(() => setAvatar(u.id, `data:image/png;base64,${Buffer.alloc(120_000, 0x89).toString('base64')}`), /too big|not a real/);
   setAvatar(u.id, null);
   assert.equal(avatarOf(u.id), undefined);
+});
+
+test('bull run: only past ticks are shown, cash out pays the value at the server tick, the last tick settles it', () => {
+  const u = user('bullrunner');
+  const t0 = 1_000_000;
+  const start = play(u.id, { game: 'bullrun', action: 'start', wager: 1000, leverage: 10, dir: 'up' }, t0) as { path: number[]; tick: number; done: boolean };
+  assert.equal(start.done, false);
+  assert.equal(start.path.length, 1); // nothing of the future
+  assert.throws(() => play(u.id, { game: 'bullrun', action: 'start', wager: 1000, leverage: 10, dir: 'up' }, t0), /open/);
+  const mid = play(u.id, { game: 'bullrun', action: 'poll' }, t0 + 1000) as { path: number[]; done: boolean; bust?: boolean };
+  if (!mid.done) assert.equal(mid.path.length, 5); // 4 ticks of 250 ms
+  if (!mid.done) {
+    const out = play(u.id, { game: 'bullrun', action: 'cashout' }, t0 + 1000) as { done: boolean; tick: number; payout: number; multiplier: number };
+    assert.equal(out.done, true);
+    assert.equal(out.tick, 4);
+    assert.equal(out.payout, Math.floor(1000 * Math.round(out.multiplier * 100) / 100));
+  }
+  play(u.id, { game: 'bullrun', action: 'start', wager: 1000, leverage: 2, dir: 'down' }, t0 + 5000);
+  const end = play(u.id, { game: 'bullrun', action: 'poll' }, t0 + 5000 + 31_000) as { done: boolean; tick: number };
+  assert.equal(end.done, true);
+  assert.ok(end.tick <= 120);
+  assert.throws(() => play(u.id, { game: 'bullrun', action: 'start', wager: 1000, leverage: 5000, dir: 'up' }, t0), /leverage/);
 });
