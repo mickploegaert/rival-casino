@@ -1658,3 +1658,20 @@ kbd { min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 5px;
 .arena .arena-bubble { animation-name: bubble-pop; }
 @keyframes bubble-pop { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
 @media (max-width: 767px) { .rw-tabs button { font-size: 12px; white-space: nowrap; padding: 0 6px; } .rw-tiers small { font-size: 10px; } }
+/* Home: studio slots above the footer as a plain centred grid, no fade */
+.sendoff { margin-inline: 0; padding: 0 0 48px; background: none; }
+.sendoff-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sendoff-cta { margin-top: 24px; padding-bottom: 0; }
+@media (max-width: 1099px) { .sendoff-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sendoff-grid > :nth-child(n + 9) { display: none; } }
+@media (max-width: 767px) { .sendoff-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .sendoff-grid > :nth-child(n + 7) { display: none; } }
+.recent span.loss { background: #e5484d; color: #fff; }
+.stage .win-card { cursor: pointer; }
+/* Join dialog: the background's own R is the picture, the text logo sits below it */
+.dialog-art { height: 170px; align-items: end; background: url(/background-960.webp) 50% 20% / 150% auto no-repeat; }
+.dialog-art::after { background: linear-gradient(rgba(0, 0, 0, .1) 40%, var(--rv-surface) 96%); }
+.dialog-art img { height: 46px; margin-bottom: 4px; }
+/* Level badges: the tier emblem with the level number on it */
+.lvl-badge, .msg-line .lvl-badge { min-width: 0; width: 25px; height: 22px; padding: 0; border-radius: 0; background: center / contain no-repeat; color: #fff; font: 800 10px var(--rv-display); text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, .8); vertical-align: -6px; }
+.lvl-num { min-width: 0; width: 22px; height: 19px; padding: 0; border-radius: 0; right: -7px; bottom: -6px; background: center / contain no-repeat; box-shadow: none; color: #fff; font-size: 9px; text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .9); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.rw-level .lvl-badge { width: 54px; height: 47px; font-size: 18px; }
+.lvl-badge, .msg-line .lvl-badge { width: 28px; height: 24px; font-size: 10.5px; vertical-align: -7px; }

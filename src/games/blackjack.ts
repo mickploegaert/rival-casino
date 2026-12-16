@@ -39,7 +39,7 @@ export function deal(draw: Draw): State {
 const open = (s: State) => !s.over && s.insurance !== 'offer';
 export function canSplit(s: State) {
   const h = s.hands[s.active];
-  return open(s) && s.hands.length < MAX_HANDS && h.cards.length === 2 && rankOf(h.cards[0]) === rankOf(h.cards[1]);
+  return open(s) && s.hands.length < MAX_HANDS && h.cards.length === 2 && valueOf(h.cards[0]) === valueOf(h.cards[1]); // any two 10-value cards split too (K + 10)
 }
 export const canDouble = (s: State) => open(s) && s.hands[s.active].cards.length === 2 && !s.hands[s.active].done;
 export const canSurrender = (s: State) => open(s) && s.hands.length === 1 && s.hands[0].cards.length === 2;
@@ -59,7 +59,7 @@ export function act(prev: State, action: Action, draw: Draw): State {
   const h = s.hands[s.active];
   const next = () => draw(s.drawn++);
   if (action === 'split') {
-    if (!canSplit(s)) throw new Error('Split a pair, up to 4 hands');
+    if (!canSplit(s)) throw new Error('Split two cards of the same value, up to 4 hands');
     const aces = rankOf(h.cards[0]) === 0;
     const pair: Hand[] = [{ cards: [h.cards[0], next()], bet: 1, fromSplit: true }, { cards: [h.cards[1], next()], bet: 1, fromSplit: true }];
     if (aces) pair.forEach(x => (x.done = true));

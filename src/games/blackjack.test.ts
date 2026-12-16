@@ -31,6 +31,8 @@ test('double takes one card and doubles the stake; split makes two hands', () =>
   assert.equal(staked(s), 2); assert.equal(s.hands[0].cards.length, 3); assert.equal(payout(s), 4);
   const p = [EIGHT, K, EIGHT, SEVEN, K, A, K]; // 8,8 vs 10,7
   s = deal(deck(...p)); assert.ok(canSplit(s));
+  assert.ok(canSplit(deal(deck(K, SIX, 9, SEVEN))), 'K + 10 splits: same value'); // rank 9 = ten
+  assert.ok(!canSplit(deal(deck(K, SIX, NINE, SEVEN))));
   s = act(s, 'split', deck(...p)); // hands 8+K=18, 8+A=19
   assert.equal(s.hands.length, 2); assert.ok(!canSplit(s)); assert.ok(!canSurrender(s));
   s = act(s, 'stand', deck(...p)); s = act(s, 'stand', deck(...p));

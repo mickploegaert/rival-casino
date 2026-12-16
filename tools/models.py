@@ -266,3 +266,34 @@ if want('skull'):
             bpy.ops.mesh.primitive_cube_add(size=1, location=(x, -0.86 + abs(x) * 0.35, z)); t = bpy.context.object; t.scale = (0.1, 0.08, 0.12); bevel(t, 0.025, 2); put(t, bone)
     rig((0, -0.2, -0.2), dist=6.2, elev=10, azim=-90, lens=60)
     render('skull')
+
+
+# ---------------- level badges (one per tier; the site writes the level number on top) ----------------
+BADGES = {
+    'bronze': ((0.78, 0.4, 0.2), 0.28, None),
+    'silver': ((0.88, 0.9, 0.95), 0.2, None),
+    'gold': ((1.0, 0.72, 0.22), 0.16, None),
+    'platinum': ((0.5, 0.95, 0.86), 0.18, None),
+    'diamond': ((0.45, 0.66, 1.0), 0.12, (0.3, 0.55, 1.0)),
+    'rival': ((0.62, 0.42, 1.0), 0.14, (0.55, 0.3, 1.0)),
+}
+def badge(kind):
+    reset()
+    col, rough, glow = BADGES[kind]
+    metal = mat('metal', col, metal=1, rough=rough)
+    enamel = mat('enamel', tuple(c * 0.16 for c in col), rough=0.6)
+    wd = bpy.context.scene.world or bpy.data.worlds.new('w'); bpy.context.scene.world = wd; wd.use_nodes = True
+    bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (0.6, 0.55, 0.75, 1); bg.inputs['Strength'].default_value = 0.9
+    rot = (math.radians(90), math.radians(30), 0)  # face the camera, point up
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=1.0, depth=0.28, location=(0, 0, 0), rotation=rot); plate = bpy.context.object; bevel(plate, 0.07, 4); put(plate, metal)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.62, depth=0.1, location=(0, -0.13, 0), rotation=rot); face = bpy.context.object; bevel(face, 0.03, 3); put(face, enamel)
+    bpy.ops.mesh.primitive_torus_add(major_segments=6, minor_segments=12, major_radius=0.68, minor_radius=0.05, location=(0, -0.15, 0), rotation=(math.radians(90), 0, 0))  # the torus starts 30° off the cylinder
+    ring = bpy.context.object; put(ring, mat('rim', col, metal=1, rough=0.1, emit=glow, estr=6 if glow else 0)); smooth(ring)
+    for k in range(6):  # studs on the corners
+        a = math.radians(k * 60)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(math.cos(a) * 0.9, -0.16, math.sin(a) * 0.9)); smooth(bpy.context.object); put(bpy.context.object, metal)
+    rig((0, 0, 0), dist=6, elev=4, azim=-90, lens=85, res=(256, 256))
+    render('badge-' + kind)
+
+for k in BADGES:
+    if want('badge-' + k): badge(k)

@@ -62,7 +62,7 @@ function AccountDialog({ mode, setMode, onClose, onDone }: { mode: Mode; setMode
   return (
     <div className="scrim" onClick={onClose}>
       <form className="dialog" onClick={e => e.stopPropagation()} onSubmit={submit} aria-labelledby="acct-title" role="dialog" aria-modal="true">
-        <div className="dialog-art"><img src="/brand/rival-emblem.png" alt="" /></div>
+        <div className="dialog-art"><img src="/brand/rival-logo.webp" alt="RIVAL" /></div>
         <div className="seg" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'on' : ''} onClick={() => setMode('register')}>Register</button>
           <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Sign in</button>

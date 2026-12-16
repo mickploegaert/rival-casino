@@ -35,22 +35,19 @@ export function Poster({ g }: { g: SlotGame }) {
   );
 }
 
-/** Category chips + scroll row (two rows on desktop) for the home page. */
+/** Category chips + a centred grid of 12 slots (two rows on desktop) for the home page. */
 export function SlotRows() {
   const [cat, setCat] = useState('Popular');
-  const row = useRef<HTMLDivElement>(null);
-  const list = useMemo(() => sortedSlots().filter(CATEGORIES.find(c => c[0] === cat)![1]).slice(0, 40), [cat]);
-  const move = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.8, behavior: 'smooth' });
+  const list = useMemo(() => sortedSlots().filter(CATEGORIES.find(c => c[0] === cat)![1]).slice(0, 12), [cat]);
   return (
     <section className="slots-section sendoff">
       <div className="section-head">
         <h2><Icon name="slots" size={22} />Studio slots</h2>
-        <div className="row-ctrl"><button type="button" aria-label="Scroll left" onClick={() => move(-1)}>‹</button><button type="button" aria-label="Scroll right" onClick={() => move(1)}>›</button></div>
       </div>
       <div className="chips" role="tablist" aria-label="Categories">
         {CATEGORIES.slice(1, 6).map(([c]) => <button key={c} type="button" role="tab" aria-selected={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
       </div>
-      <div className="poster-rows" ref={row}>{list.map(g => <Poster key={g.s} g={g} />)}</div>
+      <div className="poster-grid sendoff-grid">{list.map(g => <Poster key={g.s} g={g} />)}</div>
       <div className="sendoff-cta"><Link href="/casino" className="rv-btn">All {SLOTS.length.toLocaleString('en')} slots in the Casino</Link></div>
     </section>
   );

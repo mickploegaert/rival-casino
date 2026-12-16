@@ -17,6 +17,7 @@ export function useBet() {
     if (!wallet.me) { wallet.join(); return null; }
     setBusy(true);
     setErr('');
+    dispatchEvent(new Event('rival-clear')); // a new bet takes the last win card off the board
     try { return await api<T>('/api/play', body); }
     catch (e) { setErr((e as Error).message); return null; }
     finally { setBusy(false); }
@@ -189,8 +190,8 @@ export function BetButton({ a, b, busy, label, once, instant }: { a: ReturnType<
 
 /** The result card in the middle of the board after a win (as on Stake): multiplier over the amount won. */
 /** Last results as pills, newest first, top right of the board (as on Stake). */
-export const Recent = ({ items }: { items: { id: number; v: string; win: boolean }[] }) => (
-  <div className="recent" aria-label="Recent results">{items.map(r => <span key={r.id} className={r.win ? 'win' : ''}>{r.v}</span>)}</div>
+export const Recent = ({ items }: { items: { id: number; v: string; win: boolean; push?: boolean }[] }) => (
+  <div className="recent" aria-label="Recent results">{items.map(r => <span key={r.id} className={r.win ? 'win' : r.push ? '' : 'loss'}>{r.v}</span>)}</div>
 );
 
 /** Read-only profit line: what the current bet pays at the shown multiplier. */

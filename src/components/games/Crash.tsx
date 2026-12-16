@@ -57,6 +57,7 @@ export default function Crash() {
     b.setErr('');
     try {
       const a = parseFloat(auto);
+      dispatchEvent(new Event('rival-clear'));
       const r = await api<{ balance: number }>('/api/crash', { action: 'bet', wager: b.units, ...(a >= 1.01 ? { auto: a } : {}) });
       b.wallet.setBalance(r.balance);
     } catch (e) { b.setErr((e as Error).message); }
