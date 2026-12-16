@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useBet, WagerInput, Proof, Err } from './kit';
+import { useBet, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -16,7 +16,7 @@ export default function Towers() {
   const b = useBet();
   const [doorsPick, setDoorsPick] = useState(4);
   const [round, setRound] = useState<Round | null>(null);
-  const [end, setEnd] = useState<{ bombs: number[]; picks: number[]; payout: number } | null>(null);
+  const [end, setEnd] = useState<{ bombs: number[]; picks: number[]; payout: number; multiplier: number } | null>(null);
   const [nonce, setNonce] = useState<number>();
 
   useEffect(() => { api<{ round: Round | null }>('/api/play?game=towers').then(r => r.round && setRound(r.round)).catch(() => {}); }, []);
@@ -24,7 +24,7 @@ export default function Towers() {
   function apply(r: Res, picks: number[]) {
     if (r.balance !== undefined) b.wallet.setBalance(r.balance); // only start and finish carry a balance
     if (r.nonce !== undefined) setNonce(r.nonce);
-    if (r.done) { setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0 }); setRound(null); r.payout ? (sfx.win(), showWin('towers', r.multiplier ?? 0, r.payout)) : sfx.lose(); }
+    if (r.done) { setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0, multiplier: r.multiplier ?? 0 }); setRound(null); r.payout ? (sfx.win(), showWin('towers', r.multiplier ?? 0, r.payout)) : sfx.boom(); }
     else setRound(r as Round);
   }
   async function start() {
@@ -62,11 +62,15 @@ export default function Towers() {
               {round.level ? `Cash out ${fmt(Math.floor(round.wager * Math.round(round.multiplier * 100) / 100))}` : 'Pick a door'}
             </button>
           : <button className="rv-btn big-btn" onClick={start} disabled={b.busy}>Start climb</button>}
+        <button className="rv-btn ghost" type="button" onClick={() => pick(Math.floor(Math.random() * doors))} disabled={!round || b.busy}>Random pick</button>
+        <ProfitField wager={round?.wager ?? b.units} multiplier={round?.multiplier ?? 1} />
+        {round && round.level < LEVELS && <p className="small mut" style={{ margin: 0 }}>Next floor pays {x(round.next)}</p>}
         <Err text={b.err} />
         {end && <p className={`result-note ${end.payout ? 'win-text' : 'lose-text'}`}>{end.payout ? `Banked ${fmt(end.payout)}` : 'Trapped. Every trap is shown.'}</p>}
         <Proof nonce={nonce} />
       </div>
       <div className="stage">
+        {end && end.payout > 0 && <WinCard multiplier={end.multiplier} payout={end.payout} />}
         <div className="tower">
           {Array.from({ length: LEVELS }, (_, k) => LEVELS - 1 - k).map(level => {
             const active = !!round && level === picks.length;

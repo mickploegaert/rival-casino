@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useBet, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -23,6 +23,9 @@ export default function Mines() {
   const [round, setRound] = useState<Round | null>(null);
   const [end, setEnd] = useState<End | null>(null);
   const [nonce, setNonce] = useState<number>();
+  const a = useAuto();
+  const [sel, setSel] = useState<number[]>([]); // auto mode: the tiles every bet opens
+  const auto = a.mode === 'auto';
 
   useEffect(() => { api<{ round: Round | null }>('/api/play?game=mines').then(r => r.round && setRound(r.round)).catch(() => {}); }, []);
 
@@ -32,15 +35,37 @@ export default function Mines() {
     if (r.done) {
       setEnd({ mines: r.mines ?? [], revealed, hit: r.hit, payout: r.payout ?? 0, count: c, multiplier: r.multiplier ?? 0 });
       setRound(null);
-      r.payout ? (sfx.win(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.lose();
+      r.payout ? (sfx.win(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.boom();
     } else setRound(r as Round);
   }
 
-  async function start() {
+  async function start(units = b.units) {
     sfx.click();
-    const r = await b.send<Res>({ game: 'mines', action: 'start', wager: b.units, mines: count });
+    const r = await b.send<Res>({ game: 'mines', action: 'start', wager: units, mines: count });
     if (r) { setEnd(null); apply(r, [], count); }
+    return r;
   }
+  /** One auto bet: open the chosen tiles one by one, cash out if none was a mine. */
+  async function autoOnce(units = b.units) {
+    if (!sel.length) { b.setErr('Pick the tiles to open first.'); return null; }
+    if (sel.length > 25 - count) { b.setErr(`Pick at most ${25 - count} tiles with ${count} mines.`); return null; }
+    let last = await start(units);
+    if (!last) return null;
+    const opened: number[] = [];
+    for (const tile of sel) {
+      const r = await b.send<Res>({ game: 'mines', action: 'reveal', tile });
+      if (!r) return null;
+      opened.push(tile);
+      if (!r.done || r.payout) sfx.gem();
+      apply(r, [...opened], count);
+      last = r;
+      if (r.done) break;
+      await new Promise(res => setTimeout(res, 110));
+    }
+    if (!last.done) { const r = await b.send<Res>({ game: 'mines', action: 'cashout' }); if (!r) return null; apply(r, opened, count); last = r; }
+    return { wager: units, payout: last.payout ?? 0 };
+  }
+  const toggle = (tile: number) => { setEnd(null); setSel(l => l.includes(tile) ? l.filter(t => t !== tile) : l.length < 25 - count ? [...l, tile] : l); };
   async function reveal(tile: number) {
     if (!round) return;
     const r = await b.send<Res>({ game: 'mines', action: 'reveal', tile });
@@ -53,6 +78,7 @@ export default function Mines() {
     if (r && round) apply(r, round.revealed, round.count);
   }
   const randomPick = () => {
+    if (auto) { const free = Array.from({ length: 25 }, (_, i) => i).filter(i => !sel.includes(i)); if (free.length && sel.length < 25 - count) toggle(free[Math.floor(Math.random() * free.length)]); return; }
     const free = Array.from({ length: 25 }, (_, i) => i).filter(i => !round?.revealed.includes(i));
     reveal(free[Math.floor(Math.random() * free.length)]);
   };
@@ -64,19 +90,20 @@ export default function Mines() {
   return (
     <div className="game">
       <div className="controls">
-        <div className="seg" role="tablist"><button type="button" role="tab" aria-selected="true" className="on">Manual</button><button type="button" role="tab" aria-selected="false" disabled title="Auto is not available for Mines">Auto</button></div>
-        <WagerInput wager={b.wager} setWager={b.setWager} disabled={!!round || b.busy} />
+        <div className={round ? 'locked' : ''}><AutoFields a={a} /></div>
+        <WagerInput wager={b.wager} setWager={b.setWager} disabled={!!round || b.busy || a.running} />
         <div>
           <div className="slider-head"><label htmlFor="mine-count">Mines</label><span className="counts"><span className="mine-c"><Mine />{c}</span><span className="gem-c"><Gem />{25 - c}</span></span></div>
-          <input id="mine-count" className="mines-range" type="range" min={1} max={24} value={c} disabled={!!round} onChange={e => setCount(+e.target.value)}
+          <input id="mine-count" className="mines-range" type="range" min={1} max={24} value={c} disabled={!!round || a.running} onChange={e => { setCount(+e.target.value); setSel(l => l.slice(0, 25 - +e.target.value)); }}
             style={{ '--p': `${((c - 1) / 23) * 100}%` } as React.CSSProperties} aria-valuetext={`${c} mines, ${25 - c} gems`} />
         </div>
-        {round
+        {round && !a.running
           ? <button className="rv-btn big-btn" onClick={cashout} disabled={b.busy || !round.revealed.length}>
               {round.revealed.length ? `Cash out ${fmt(Math.floor(round.wager * Math.round(round.multiplier * 100) / 100))}` : 'Pick a tile'}
             </button>
-          : <button className="rv-btn big-btn" onClick={start} disabled={b.busy}>Bet</button>}
-        <button className="rv-btn ghost" type="button" onClick={randomPick} disabled={!round || b.busy}>Random pick</button>
+          : <BetButton a={a} b={b} busy={b.busy || !!round} label="Bet" once={auto ? autoOnce : async u => { await start(u); return null; }} />}
+        <button className="rv-btn ghost" type="button" onClick={randomPick} disabled={b.busy || (auto ? a.running || !!round : !round)}>Random pick</button>
+        {auto && !a.running && <p className="small mut" style={{ margin: 0 }}>{sel.length ? `${sel.length} tile${sel.length === 1 ? '' : 's'} picked, pays ${x(multiplier(count, sel.length))} if all are gems.` : 'Pick the tiles every bet opens.'}</p>}
         <ProfitField wager={round?.wager ?? b.units} multiplier={round?.multiplier ?? 1} />
         {round && <p className="small mut" style={{ margin: 0 }}>Next gem pays {x(round.next)}</p>}
         <Err text={b.err} />
@@ -92,8 +119,9 @@ export default function Mines() {
             const picked = shownRevealed.includes(i);
             const cls = gem ? 'gem' : mine ? (i === end?.hit ? 'mine boom' : 'mine') : end ? 'dim' : '';
             return (
-              <button key={i} className={`tile3d ${open ? 'open' : ''} ${end && !picked && i !== end.hit ? 'rest' : ''} ${cls}`} aria-label={`Tile ${i + 1}${gem ? ', gem' : mine ? ', mine' : ''}`}
-                disabled={!round || b.busy || gem} onClick={() => reveal(i)} style={{ "--i": i } as React.CSSProperties}>
+              <button key={i} className={`tile3d ${open ? 'open' : ''} ${end && !picked && i !== end.hit ? 'rest' : ''} ${cls} ${auto && !open && sel.includes(i) ? 'sel' : ''}`}
+                aria-label={`Tile ${i + 1}${gem ? ', gem' : mine ? ', mine' : auto && sel.includes(i) ? ', picked for auto' : ''}`} aria-pressed={auto ? sel.includes(i) : undefined}
+                disabled={auto ? a.running || !!round || b.busy : !round || b.busy || gem} onClick={() => auto ? toggle(i) : reveal(i)} style={{ "--i": i } as React.CSSProperties}>
                 <span className="face front" />
                 <span className="face back">{mine ? <Mine /> : open ? <Gem /> : null}</span>
               </button>
@@ -101,8 +129,8 @@ export default function Mines() {
           })}
         </div>
         {end && end.payout > 0 && <WinCard multiplier={end.multiplier} payout={end.payout} />}
-        {end && <button type="button" className="ghost-corner left" onClick={start} disabled={b.busy}>Repeat</button>}
-        {end && <button type="button" className="ghost-corner right" onClick={clear}>Clear</button>}
+        {end && !auto && <button type="button" className="ghost-corner left" onClick={() => start()} disabled={b.busy}>Repeat</button>}
+        {end && !a.running && <button type="button" className="ghost-corner right" onClick={() => { clear(); if (auto) setSel([]); }}>Clear</button>}
         <span className="max-pill">Max multiplier {x(max)}</span>
       </div>
     </div>

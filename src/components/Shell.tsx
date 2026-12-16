@@ -16,7 +16,7 @@ import { levelOf } from '@/lib/levels';
 import { LevelRing } from './Level';
 import { WinToasts } from './WinToast';
 
-const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'slots'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
+const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'casino'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
 const INSIDE = [['/fairness', 'Fairness', 'fair'], ['/history', 'My bets', 'bets'], ['/responsible', 'Responsible play', 'care']] as const;
 
 const stored = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } };
@@ -51,7 +51,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   };
   const favLink = (f: string) => f.startsWith('slot:') ? slotLink(f.slice(5)) : link(`/games/${f}`, gameBySlug(f)?.name ?? f, f);
   const section = path.startsWith('/casino') ? 'casino' : path === '/' ? 'home' : 'originals';
-  const { favs, recent, forYou } = usePersonal(path);
+  const { favs } = usePersonal(path);
 
   return (
     <div className={`shell ${collapsed ? 'collapsed' : ''} ${chat ? 'chat-open' : ''}`}>
@@ -60,17 +60,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="side-pill">
           <div className="side-toggles">
             <Link href="/originals" className={`t-orig ${section === 'originals' ? 'on' : ''}`} title="Originals"><Icon name="originals" /><span>Originals</span></Link>
-            <Link href="/casino" className={`t-casino ${section === 'casino' ? 'on' : ''}`} title="Casino"><Icon name="slots" /><span>Casino</span></Link>
+            <Link href="/casino" className={`t-casino ${section === 'casino' ? 'on' : ''}`} title="Casino"><Icon name="casino" /><span>Casino</span></Link>
           </div>
           <nav className="side-nav">
             {favs.length > 0 && <div className="side-group"><p className="side-title">Favourites</p>{favs.map(favLink)}</div>}
-            {(recent.length > 0 || forYou.length > 0) && <div className="side-group">
-              {recent.length > 0 && <><p className="side-title">Continue playing</p>{recent.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
-              {forYou.length > 0 && <><p className="side-title">Try next</p>{forYou.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
-            </div>}
             <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
-            <div className="side-group">{link('/casino', 'Slots', 'slots')}{link('/race', 'Ladder race', 'race')}{link('/profile', 'Stats and level', 'stats')}</div>
-            <div className="side-group">{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
+            <div className="side-group">{link('/race', 'Ladder race', 'race')}{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
             <ThemePick />
           </nav>
         </div>
@@ -198,19 +193,12 @@ function ThemePick() {
 }
 
 /** Sidebar personal lists: favourites (this browser), games you played last, and ones you have not tried. */
-function usePersonal(path: string) {
-  const { me } = useWallet();
+function usePersonal(_path: string) {
   const [favs, setFavs] = useState<string[]>([]);
-  const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
     const load = () => setFavs(getFavs().filter(g => g.startsWith('slot:') ? slotBySymbol(g.slice(5)) : gameBySlug(g)));
     load(); addEventListener('rival-favs', load);
     return () => removeEventListener('rival-favs', load);
   }, []);
-  useEffect(() => {
-    if (!me) return setRecent([]);
-    api<{ recent: string[] }>('/api/profile?recent').then(r => setRecent(r.recent.filter(g => gameBySlug(g)).slice(0, 3))).catch(() => {});
-  }, [me, path]);
-  const forYou = me ? ORIGINALS.map(g => g.slug).filter(g => !recent.includes(g) && !favs.includes(g)).slice(0, 2) : [];
-  return { favs, recent, forYou };
+  return { favs };
 }

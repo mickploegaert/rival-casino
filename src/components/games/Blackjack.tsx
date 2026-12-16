@@ -76,6 +76,22 @@ function outcome(h: Hand, v: View, single: boolean): [string, 'win' | 'lose' | '
 const handPay = (h: Hand, v: View, o: string | undefined) =>
   !o ? 0 : o === 'Blackjack' ? v.wager * 2.5 : o === 'Win' ? v.wager * h.bet * 2 : o === 'Push' ? v.wager * h.bet : o === 'Surrendered' ? Math.floor(v.wager / 2) : 0;
 
+// Deal order on a fresh round: you, dealer, you, dealer (hole). Later cards come one after another.
+const orderIn = (v: View | null, who: 'p' | 'd', i: number) =>
+  v && v.hands.length === 1 && v.dealer.length <= 2 && i < 2 ? (who === 'p' ? i * 2 : i * 2 + 1) : who === 'd' ? Math.max(0, i - 1) * 1.5 + 1.5 : 0;
+// Same timings as --bj-deal / --bj-stagger / --bj-flip in globals.css.
+const TIMES = { normal: { deal: 420, stagger: 170, flip: 360 }, fast: { deal: 200, stagger: 80, flip: 180 } };
+/** How long until every card this response added is on the table and face up, so nothing gives the result away early. */
+function revealMs(old: View | null, r: View, fresh: boolean, fast: boolean) {
+  const t = fast ? TIMES.fast : TIMES.normal;
+  let last = -1;
+  r.hands.forEach((h, hi) => h.cards.forEach((_, i) => { if (fresh || i >= (old?.hands[hi]?.cards.length ?? 0)) last = Math.max(last, orderIn(r, 'p', i)); }));
+  r.dealer.forEach((_, i) => { if (fresh || i >= (old?.dealer.length ?? 0)) last = Math.max(last, orderIn(r, 'd', i)); });
+  const holeTurns = !fresh && r.over && !old?.over; // the hole card flips in place before the dealer draws
+  if (last < 0) return holeTurns ? t.flip + 80 : 0;
+  return last * t.stagger + t.deal + t.flip + 80;
+}
+
 export default function Blackjack() {
   const b = useBet();
   const [v, setV] = useState<Res | null>(null);
@@ -87,8 +103,12 @@ export default function Blackjack() {
   const [say, setSay] = useState('');
   const [round, setRound] = useState(0); // new key per round, so every round deals fresh cards
   const prev = useRef<Res | null>(null);
+  // What the player may see: totals, results and the win card trail the cards until they have landed.
+  const [shown, setShown] = useState<{ r: Res; round: number } | null>(null);
+  const [natural, setNatural] = useState(false);
+  const roundRef = useRef(0);
 
-  useEffect(() => { api<{ round: Res | null }>('/api/play?game=blackjack').then(r => r.round && setV(r.round)).catch(() => {}); }, []);
+  useEffect(() => { api<{ round: Res | null }>('/api/play?game=blackjack').then(r => { if (r.round) { prev.current = r.round; setV(r.round); setShown({ r: r.round, round: 0 }); } }).catch(() => {}); }, []);
   useEffect(() => { try { setFast(localStorage.getItem('rival-bj-fast') === '1'); } catch {} }, []);
 
   async function send(body: Record<string, unknown>) {
@@ -96,19 +116,26 @@ export default function Blackjack() {
     if (!r) return;
     const old = prev.current; prev.current = r;
     if (r.nonce !== undefined) setNonce(r.nonce);
-    if (body.action === 'start') setRound(n => n + 1);
+    const fresh = body.action === 'start';
+    if (fresh) { roundRef.current += 1; setRound(roundRef.current); setNatural(false); }
+    const thisRound = roundRef.current;
     setV(r);
+    const wait = revealMs(fresh ? null : old, r, fresh, fast);
     const newCards = r.hands.reduce((t, h) => t + h.cards.length, 0) + r.dealer.length - (old && body.action !== 'start' ? old.hands.reduce((t, h) => t + h.cards.length, 0) + old.dealer.length : 0);
     for (let k = 0; k < Math.min(newCards, 6); k++) setTimeout(sfx.card, k * (fast ? 60 : 120));
+    if (fresh && r.balance !== undefined) b.wallet.setBalance(r.balance); // the bet leaves the wallet straight away
     const settle = () => {
+      setShown({ r, round: thisRound });
       if (r.balance !== undefined) b.wallet.setBalance(r.balance);
       if (!r.done) return;
       const stake = r.wager * r.hands.reduce((t, h) => t + h.bet, 0) + r.insured + (r.side.pair?.stake ?? 0) + (r.side.trio?.stake ?? 0);
-      if ((r.payout ?? 0) > stake) { sfx.win(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else sfx.chip();
+      const bj = r.hands.length === 1 && outcome(r.hands[0], r, true)?.[0] === 'Blackjack';
+      if (bj) { setNatural(true); sfx.blackjack(); }
+      if ((r.payout ?? 0) > stake) { if (!bj) sfx.win(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else sfx.chip();
     };
-    setTimeout(settle, r.done ? (fast ? 350 : 700) : 0);
+    setTimeout(settle, wait);
     const h = r.hands[r.active];
-    setSay(`Your hand: ${h.cards.map(label).join(' ')}, ${h.total}. Dealer ${r.over ? `has ${r.dealer.map(label).join(' ')}, ${r.dealerTotal}` : `shows ${label(r.dealer[0])}`}.${r.insurance === 'offer' ? ' Insurance is on offer.' : ''}`);
+    setTimeout(() => setSay(`Your hand: ${h.cards.map(label).join(' ')}, ${h.total}. Dealer ${r.over ? `has ${r.dealer.map(label).join(' ')}, ${r.dealerTotal}` : `shows ${label(r.dealer[0])}`}.${r.insurance === 'offer' ? ' Insurance is on offer.' : ''}`), wait);
   }
   const deal = () => {
     sfx.chip();
@@ -116,11 +143,13 @@ export default function Blackjack() {
   };
   const act = (action: string) => { sfx.click(); send({ action }); };
 
+  const s = shown && shown.round === round ? shown.r : null; // the revealed state of this round
+  const ready = !v || s === v;
   const playing = !!v && !v.over;
-  const offer = v?.insurance === 'offer';
+  const offer = ready && v?.insurance === 'offer';
+  const turn = ready && playing && !offer; // no decisions while cards are still in the air
   const can = {
-    hit: playing && !offer, stand: playing && !offer, double: playing && !offer && !!v?.canDouble, split: playing && !offer && !!v?.canSplit,
-    surrender: playing && !offer && !!v?.canSurrender, insure: offer,
+    hit: turn, stand: turn, double: turn && !!v?.canDouble, split: turn && !!v?.canSplit, surrender: turn && !!v?.canSurrender, insure: offer,
   };
 
   // Hotkeys: H hit, S stand, D double, P split, R surrender, I take insurance, N decline. Space deals (in GameFrame).
@@ -141,8 +170,7 @@ export default function Blackjack() {
 
   const staked = v ? v.wager * v.hands.reduce((t, h) => t + h.bet, 0) + v.insured + (v.side.pair?.stake ?? 0) + (v.side.trio?.stake ?? 0) : b.units;
   const single = (v?.hands.length ?? 1) === 1;
-  // Deal order on a fresh round: you, dealer, you, dealer (hole).
-  const order = (who: 'p' | 'd', i: number) => (v && v.hands.length === 1 && v.dealer.length <= 2 && i < 2 ? (who === 'p' ? i * 2 : i * 2 + 1) : who === 'd' ? Math.max(0, i - 1) * 1.5 + 1.5 : 0);
+  const order = (who: 'p' | 'd', i: number) => orderIn(v, who, i);
 
   return (
     <div className="game">
@@ -155,17 +183,18 @@ export default function Blackjack() {
           <SideInput id="trio" name="21+3" value={trio} set={setTrio} disabled={playing}
             table={[['Flush', TRIO.flush - 1], ['Straight', TRIO.straight - 1], ['Three of a kind', TRIO.trips - 1], ['Straight flush', TRIO.straightFlush - 1], ['Suited trips', TRIO.suitedTrips - 1]]} rtp={RTP.trio} />
         </div>}
-        {!playing && <button className="rv-btn big-btn" onClick={deal} disabled={b.busy}>Place bet</button>}
-        <ProfitField wager={staked} multiplier={v?.done && v.multiplier !== undefined ? v.multiplier : 1} />
+        {!playing && <button className="rv-btn big-btn" onClick={deal} disabled={b.busy || !ready}>Place bet</button>}
+        <ProfitField wager={staked} multiplier={s?.done && s.multiplier !== undefined ? s.multiplier : 1} />
         <Err text={b.err} />
         <Proof nonce={nonce} />
       </div>
 
-      <div className={`stage bj-stage ${fast ? 'fast' : ''}`}>
+      <div className={`stage bj-stage ${fast ? 'fast' : ''} ${natural ? 'natural' : ''}`}>
         <p className="sr-only" aria-live="polite">{say}</p>
         <div className="bj-table">
           <div className="bj-shoe" aria-hidden="true"><div className="bj-deck"><CardBack /><CardBack /><CardBack /></div></div>
-          {v?.done && (v.payout ?? 0) > staked && <WinCard key={round} multiplier={v.multiplier ?? 0} payout={v.payout ?? 0} />}
+          {natural && <div key={`bj${round}`} className="bj-natural" aria-hidden="true"><b>Blackjack!</b></div>}
+          {s?.done && (s.payout ?? 0) > staked && <WinCard key={round} multiplier={s.multiplier ?? 0} payout={s.payout ?? 0} />}
           <div className="bj-print" aria-hidden="true">
             <b>Blackjack pays 3 to 2</b>
             <span>Dealer stands on all 17s</span>
@@ -176,19 +205,20 @@ export default function Blackjack() {
             <div className="bj-hand-row">
               <div className="bj-cards">
                 {!v && <><i className="bj-slot" /><i className="bj-slot" /></>}
-                {v ? v.dealer.map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />) : null}
-                {v && !v.over && <Card key={`${round}-d1`} hand={9} i={1} delay={order('d', 1)} hole />}
+                {/* one list, so the hole card stays the same element and turns over where it lies */}
+                {v && (v.over ? v.dealer : [v.dealer[0], undefined]).map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />)}
               </div>
-              {v && <span key={round} className="bj-total">{v.dealerTotal}</span>}
+              {s && <span key={round} className="bj-total">{s.dealerTotal}</span>}
             </div>
-            {v?.insurance === 'taken' && <span className="bj-chip-note">Insured {fmt(v.insured)}</span>}
+            {s?.insurance === 'taken' && <span className="bj-chip-note">Insured {fmt(s.insured)}</span>}
           </div>
 
           <div className={`bj-spots n${v?.hands.length ?? 1}`}>
             {(v?.hands ?? [null]).map((h, hi) => {
-              const o = h && v ? outcome(h, v, single) : null;
-              const active = playing && !offer && v!.hands.length > 1 && hi === v!.active;
-              const paid = o ? handPay(h!, v!, o[0]) : 0;
+              const sh = s?.hands[hi]; // this hand as far as the player has seen it
+              const o = sh && s ? outcome(sh, s, single) : null;
+              const active = turn && v!.hands.length > 1 && hi === v!.active;
+              const paid = o ? handPay(sh!, s!, o[0]) : 0;
               return (
                 <div key={hi} className={`bj-spot ${active ? 'active' : ''} ${o ? o[1] : ''}`}>
                   <div className="bj-hand-row">
@@ -196,7 +226,7 @@ export default function Blackjack() {
                       {!h && <><i className="bj-slot" /><i className="bj-slot" /></>}
                       {h?.cards.map((c, i) => <Card key={`${round}-p${hi}-${i}`} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
                     </div>
-                    {h && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total}</span>}
+                    {sh && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{sh.soft && sh.total < 21 ? `${sh.total - 10}/${sh.total}` : sh.total}</span>}
                   </div>
                   <span className="bj-bet"><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span><i className="bj-chip" /></span>
                   {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · ${fmt(paid)}` : ''}</span>}
@@ -204,10 +234,10 @@ export default function Blackjack() {
               );
             })}
           </div>
-          {v && (v.side.pair || v.side.trio) && (
+          {s && (s.side.pair || s.side.trio) && (
             <div className="bj-sides">
-              {(['pair', 'trio'] as const).map(k => { const s = v.side[k]; return s && (
-                <span key={k} className={`bj-pill ${s.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {s.pays ? `${s.name} · ${fmt(s.stake * s.pays)}` : 'no win'}</span>
+              {(['pair', 'trio'] as const).map(k => { const sb = s.side[k]; return sb && (
+                <span key={k} className={`bj-pill ${sb.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {sb.pays ? `${sb.name} · ${fmt(sb.stake * sb.pays)}` : 'no win'}</span>
               ); })}
             </div>
           )}
@@ -216,7 +246,6 @@ export default function Blackjack() {
         <div className="bj-toolbar">
           <span className="bj-rtp">RTP {RTP.main}%</span>
         <label className="bj-tool" title="Fast mode"><input type="checkbox" checked={fast} onChange={e => { setFast(e.target.checked); try { localStorage.setItem('rival-bj-fast', e.target.checked ? '1' : '0'); } catch {} }} /> <span>Fast</span></label>
-          <span className="bj-tool" title="Hotkeys: H hit, S stand, D double, P split, R surrender, I/N insurance, Space deal"><kbd>H</kbd><kbd>S</kbd><kbd>D</kbd><kbd>P</kbd></span>
         </div>
         <div className="bj-actionbar">
             {offer ? (

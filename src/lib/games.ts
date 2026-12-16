@@ -27,5 +27,5 @@ export const ORIGINALS = GAMES;
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug);
 
 /** Games with the new finished card art (frame and name baked in, public/games/<slug>.webp). The rest still use their SVG. */
-export const POSTER_ART = new Set(['blackjack', 'dice', 'mines']);
+export const POSTER_ART = new Set(['crash', 'duel', 'blackjack', 'mines', 'plinko', 'dice', 'limbo', 'towers']);
 export const artOf = (slug: string) => POSTER_ART.has(slug) ? `/games/${slug}.webp` : `/games/${slug}.svg`;
