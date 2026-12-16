@@ -231,18 +231,18 @@ test('big wins reach the chat feed; wagered and stats add up', async () => {
   const { playerStats } = await import('./play.ts');
   const u = user('bigwinner');
   let big = 0;
-  for (let i = 0; i < 300; i++) {
-    const r = play(u.id, { game: 'limbo', wager: 1000, target: 12 }) as { multiplier: number };
+  for (let i = 0; i < 30; i++) { // 250 × 12 pays 3,000 credits: over the $2,500 chat line
+    const r = play(u.id, { game: 'limbo', wager: 25_000, target: 12 }) as { multiplier: number };
     if (r.multiplier >= 10) big++;
   }
   const wins = chat.messages().filter(m => m.kind === 'win' && m.name === 'bigwinner');
   assert.equal(wins.length, Math.min(big, 50));
   if (wins.length) assert.equal((wins[0].meta as { game: string }).game, 'limbo');
   const s = playerStats(u.id) as unknown as { totals: { bets: number; wagered: number; paid: number }; games: { game: string }[] };
-  assert.equal(s.totals.bets, 300);
-  assert.equal(s.totals.wagered, 300_000);
-  assert.equal((db.prepare('SELECT wagered FROM users WHERE id = ?').get(u.id) as { wagered: number }).wagered, 300_000);
-  assert.equal(bal(u.id), START_BALANCE - 300_000 + s.totals.paid);
+  assert.equal(s.totals.bets, 30);
+  assert.equal(s.totals.wagered, 750_000);
+  assert.equal((db.prepare('SELECT wagered FROM users WHERE id = ?').get(u.id) as { wagered: number }).wagered, 750_000);
+  assert.equal(bal(u.id), START_BALANCE - 750_000 + s.totals.paid);
 });
 
 test('profile pictures: real images only, size capped, removable', async () => {
@@ -314,6 +314,20 @@ test('rakeback pays 0.5% of new wagers once; the daily chest opens once a day', 
   const d2 = r.openChest(u.id, day + 86_400_000, 0);
   assert.deepEqual([d2.index, d2.streak, d2.amount], [0, 2, Math.floor(10_000 * 1.1)]);
   assert.equal(r.openChest(u.id, day + 3 * 86_400_000, 0).streak, 1); // a missed day starts over
+});
+
+test('weekly chest unlocks after 7 days in a row; chest prizes grow with the tier', async () => {
+  const r = await import('./rewards.ts');
+  const u = user('rewards_wk'), D = 86_400_000, day = 30_000 * D;
+  assert.equal(r.WEEKLY.reduce((s, c) => s + c.weight, 0), 1000);
+  for (let k = 0; k < 6; k++) r.openChest(u.id, day + k * D, 0);
+  assert.throws(() => r.openWeekly(u.id, day + 5 * D), /7 days/);
+  r.openChest(u.id, day + 6 * D, 0);
+  assert.equal(r.openWeekly(u.id, day + 6 * D, 0).amount, r.WEEKLY[0].credits * 100);
+  assert.throws(() => r.openWeekly(u.id, day + 7 * D), /7 days/); // once a week
+  db.prepare('UPDATE users SET xp = ? WHERE id = ?').run(1000 * 81 * 100, u.id); // level 10 = Silver
+  assert.equal(r.rewards(u.id, day + 8 * D).tierMult, 2);
+  assert.equal(r.openChest(u.id, day + 8 * D, 0).base, r.CHEST[0].credits * 2 * 100);
 });
 
 test('level-up rewards pay each new level once', async () => {

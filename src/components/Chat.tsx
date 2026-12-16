@@ -118,7 +118,12 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
       <div className="chat-list" ref={list} role="log" aria-live="polite" onScroll={onScroll}>
         {!loaded && Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton chat-skel" style={{ width: `${60 + ((i * 37) % 35)}%` }} />)}
         {loaded && !msgs.length && <p className="empty">No messages yet. Say hi.</p>}
-        {msgs.map(m => m.kind === 'win' ? (
+        {msgs.map(m => m.kind === 'win' && (m.meta.game === 'chest' || m.meta.game === 'weekly') ? (
+          <button type="button" key={m.id} className="chat-line win-line chest-line" onClick={() => dispatchEvent(new Event('rv:rewards'))}>
+            <img className="win-art" src="/games/3d/chest-gold-open.webp" alt="" />
+            <span className="win-text"><span><b className="who-link" onClick={e => { e.stopPropagation(); showProfile(m.name); }}>{m.name}</b> opened a {m.meta.game === 'weekly' ? 'weekly' : 'daily'} chest</span><span className="win-nums"><b className="amt"><Btc size={12} />${short(m.meta.payout)}</b></span></span>
+          </button>
+        ) : m.kind === 'win' ? (
           <Link key={m.id} href={`/games/${m.meta.game}`} className="chat-line win-line">
             <img className="win-art" src={artOf(m.meta.game)} alt="" />
             <span className="win-text"><span><b className="who-link" onClick={() => showProfile(m.name)}>{m.name}</b> won on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span><span className="win-nums"><b className="amt"><Btc size={12} />${short(m.meta.payout)}</b><span className="mult">{mult(m.meta.multiplier)}</span></span></span>

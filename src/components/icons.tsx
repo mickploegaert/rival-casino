@@ -1,14 +1,14 @@
 // Icons: Lucide (one consistent 24px line set), brand logos from Simple Icons (CC0).
 import {
   House, TrendingUp, Swords, Gem, Triangle, Dices, Rocket, Castle, Trophy, ShieldCheck, ReceiptText, HeartHandshake, Menu,
-  Cherry, Sparkles, Spade, MessageSquare, X, SendHorizontal, Search, ChevronRight, Settings, ChartColumn, Maximize,
+  Cherry, Sparkles, Spade, MessageSquare, X, SendHorizontal, Search, ChevronRight, ChevronDown, Settings, ChartColumn, Maximize,
   Star, Users, Keyboard, Volume2, VolumeX, Gift, Clock, Plus, Hand, Split, CopyPlus, Flag, ChartCandlestick, type LucideIcon,
 } from 'lucide-react';
 
 const L: Record<string, LucideIcon> = {
   lobby: House, home: House, crash: TrendingUp, duel: Swords, mines: Gem, plinko: Triangle, dice: Dices, limbo: Rocket,
   towers: Castle, race: Trophy, fair: ShieldCheck, bets: ReceiptText, care: HeartHandshake, menu: Menu, slots: Cherry,
-  originals: Sparkles, blackjack: Spade, chat: MessageSquare, close: X, send: SendHorizontal, search: Search, chevron: ChevronRight,
+  originals: Sparkles, blackjack: Spade, chat: MessageSquare, close: X, send: SendHorizontal, search: Search, chevron: ChevronRight, 'chevron-down': ChevronDown,
   settings: Settings, stats: ChartColumn, expand: Maximize, star: Star, users: Users, keyboard: Keyboard, sound: Volume2,
   mute: VolumeX, gift: Gift, clock: Clock, hit: Plus, stand: Hand, split: Split, double: CopyPlus, surrender: Flag, bullrun: ChartCandlestick,
 };

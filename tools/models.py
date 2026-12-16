@@ -176,9 +176,21 @@ if want('rocket'):
     render('rocket')
 
 # ---------------- chest (Towers) ----------------
-def chest(open_):
+# Daily-chest tiers: (body, trim). '' is the Towers chest: wood with gold.
+CHEST_KINDS = {
+    '': (None, None),
+    'bronze': (None, ((0.75, 0.38, 0.18), 1, 0.3)),
+    'silver': (((0.012, 0.01, 0.022), 0, 0.35), ((0.86, 0.88, 0.92), 1, 0.15)),
+    'gold': (((0.1, 0.02, 0.3), 0, 0.3), ((1.0, 0.72, 0.22), 1, 0.12)),
+}
+def chest(open_, kind=''):
     reset()
-    w = wood(); g = GOLD()
+    body, trim = CHEST_KINDS[kind]
+    w = mat('body', body[0], metal=body[1], rough=body[2], coat=0.6) if body else wood()
+    g = mat('trim', trim[0], metal=trim[1], rough=trim[2]) if trim else GOLD()
+    if kind:  # soft lilac world so the metal trim has something to reflect (film stays transparent)
+        wd = bpy.context.scene.world or bpy.data.worlds.new('w'); bpy.context.scene.world = wd; wd.use_nodes = True
+        bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (0.55, 0.5, 0.7, 1); bg.inputs['Strength'].default_value = 0.8
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5)); b = bpy.context.object; b.scale = (2.0, 1.25, 1.0); bpy.ops.object.transform_apply(scale=True); bevel(b, 0.05); put(b, w)
     for x in (-0.62, 0.62):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 0.5)); s = bpy.context.object; s.scale = (0.2, 1.29, 1.04); bpy.ops.object.transform_apply(scale=True); bevel(s, 0.03); put(s, g)
@@ -208,10 +220,13 @@ def chest(open_):
             bevel(bpy.context.object, 0.015, 2); put(bpy.context.object, coin)
         light('POINT', (0, 0, 1.6), 140, color=(1, 0.8, 0.35))
     rig((0, 0, 0.75), dist=5.6, elev=24, azim=-72, lens=55)
-    render('chest-open' if open_ else 'chest')
+    render(('chest-' + kind if kind else 'chest') + ('-open' if open_ else '') if kind else ('chest-open' if open_ else 'chest'))
 
 if want('chest'): chest(False)
 if want('chest-open'): chest(True)
+for k in ('bronze', 'silver', 'gold'):
+    if want('chest-' + k): chest(False, k)
+    if want('chest-' + k + '-open'): chest(True, k)
 
 # ---------------- skull (Towers trap) ----------------
 if want('skull'):

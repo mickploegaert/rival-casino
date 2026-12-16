@@ -135,6 +135,7 @@ const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'muted_until', 'INTEGER NOT NULL DEFAULT 0'], // chat mute for begging
   ['users', 'chest_streak', 'INTEGER NOT NULL DEFAULT 0'], // days in a row the daily chest was opened
   ['users', 'level_claimed', 'INTEGER NOT NULL DEFAULT 1'], // highest level whose level-up reward was claimed
+  ['users', 'weekly_day', 'INTEGER NOT NULL DEFAULT 0'], // day number of the last weekly chest
   ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
   ['chat', 'meta', 'TEXT'],
   ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'], // 0 = no profile picture; else its version, for cache busting

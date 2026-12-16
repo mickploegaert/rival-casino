@@ -1601,3 +1601,60 @@ kbd { min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 5px;
   .bj-stage .bj-bet { transform: scale(.85); }
 }
 @media (max-width: 767px) { html, body { overflow-x: clip; } .bj-rtp { display: none; } }
+/* Last results: their own band at the top of the stage so they never sit on the board; the oldest drop off when space runs out */
+.recent { max-width: calc(100% - 28px); overflow: hidden; }
+.recent-band { position: absolute; top: 0; left: 0; right: 0; height: 50px; pointer-events: none; z-index: 4; }
+.recent-band .recent { top: 12px; right: 14px; }
+.stage:has(> .recent-band) { padding-top: 56px; }
+.bj-stage > .recent-band .recent { right: auto; left: 14px; }
+.chest-line { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; background: linear-gradient(90deg, rgba(255, 196, 80, .14), transparent 70%) !important; box-shadow: inset 3px 0 0 #f5c542 !important; }
+.chest-line .win-art { object-fit: contain; background: none; }
+
+/* Balance: click for rakeback */
+.wallet { position: relative; }
+.wallet-amt { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.wallet-amt svg:last-child { color: var(--rv-muted); transition: transform .2s; }
+.wallet-amt[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.rake-menu { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 300px; z-index: 60; display: grid; gap: 10px; padding: 14px; border-radius: 6px;
+  background: var(--rv-surface); box-shadow: 0 0 0 1px var(--rv-line), 0 20px 50px rgba(0, 0, 0, .6); font-family: var(--rv-body, inherit); animation: rake-in .18s ease-out both; }
+.rake-menu p { margin: 0; }
+.rake-top { display: flex; align-items: center; justify-content: space-between; } .rake-top b { font: 700 16px var(--rv-display); }
+.rake-msg { color: var(--rv-success); }
+@keyframes rake-in { from { opacity: 0; translate: 0 -6px; } }
+/* Search in the sidebar */
+.side-search { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; margin: 0 0 8px; padding: 0 12px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .05);
+  box-shadow: inset 0 0 0 1px var(--rv-line); color: var(--rv-muted); font: 500 14px var(--rv-display); cursor: pointer; transition: background .15s, color .15s; }
+.side-search:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+.side-search span { flex: 1; text-align: left; } .side-search kbd { font-size: 11px; opacity: .7; }
+.collapsed .side-search span, .collapsed .side-search kbd { display: none; }
+.collapsed .side-search { justify-content: center; padding: 0; }
+/* Rewards: tier chests, odds */
+.rw-tier { position: absolute; right: 12px; top: 12px; padding: 4px 10px; border-radius: 4px; font: 700 12px var(--rv-display); text-transform: uppercase; letter-spacing: .06em; background: rgba(0, 0, 0, .35); color: #ffe08a; }
+.look-silver .rw-tier { color: #dfe4f0; } .look-bronze .rw-tier { color: #e3a476; }
+.rw-odds { border-radius: 4px; background: rgba(0, 0, 0, .2); padding: 8px 12px; }
+.rw-odds summary { cursor: pointer; font: 600 13px var(--rv-display); color: var(--rv-muted); }
+.rw-odds ul { list-style: none; margin: 8px 0 2px; padding: 0; display: grid; gap: 5px; }
+.rw-odds li { display: grid; grid-template-columns: 84px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+.rw-odds li i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #9565ff, #c4aeff); }
+.rw-odds li span { text-align: right; color: var(--rv-muted); font-variant-numeric: tabular-nums; }
+.rw-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.rw-tiers div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 4px; background: rgba(255, 255, 255, .04); opacity: .55; }
+.rw-tiers div.on { opacity: 1; background: rgba(149, 101, 255, .16); box-shadow: inset 0 0 0 1px rgba(196, 174, 255, .45); }
+.rw-tiers img { width: 44px; height: 44px; object-fit: contain; } .rw-tiers b { font-size: 12px; } .rw-tiers small { font-size: 11px; color: var(--rv-muted); }
+.rw-note { margin: 0; text-align: center; }
+@media (max-width: 767px) { .rake-menu { position: fixed; top: 70px; left: 12px; right: 12px; width: auto; transform: none; } }
+/* the balance is centred: below 1560px the top links go icon-only so they never run under it */
+@media (max-width: 1559px) { .top-nav a { font-size: 0; gap: 0; padding: 0 11px; } }
+.arena .arena-bubble { z-index: 6; }
+/* Duel: bubbles and the streak badge own the top, so the results sit bottom right */
+.stage.arena:has(> .recent-band) { padding-top: 24px; }
+.arena > .recent-band { top: auto; bottom: 0; }
+.arena > .recent-band .recent { top: auto; bottom: 12px; max-width: min(32%, 330px); }
+/* speech bubbles beside the avatars (above them they were cut off by the stage) */
+.arena .arena-side .arena-bubble { bottom: auto; top: 50%; left: calc(100% + 12px); transform: translateY(-50%); }
+.arena .arena-bubble::after { left: auto; right: 100%; top: 50%; border-top-color: transparent; border-right-color: #fff; transform: translateY(-50%); }
+.arena .rival .arena-bubble { left: auto; right: calc(100% + 12px); }
+.arena .rival .arena-bubble::after { right: auto; left: 100%; border-right-color: transparent; border-left-color: #fff; }
+.arena .arena-bubble { animation-name: bubble-pop; }
+@keyframes bubble-pop { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
+@media (max-width: 767px) { .rw-tabs button { font-size: 12px; white-space: nowrap; padding: 0 6px; } .rw-tiers small { font-size: 10px; } }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWallet } from './Wallet';
 import { Icon, Btc } from './icons';
 import { ChatSidebar } from './Chat';
-import { Rewards, ProfileCard } from './Rewards';
+import { Rewards, ProfileCard, RakebackMenu } from './Rewards';
 import { SearchModal } from './SearchBar';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
@@ -65,14 +65,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/originals" className={`t-orig ${section === 'originals' ? 'on' : ''}`} title="Originals"><Icon name="originals" /><span>Originals</span></Link>
             <Link href="/casino" className={`t-casino ${section === 'casino' ? 'on' : ''}`} title="Casino"><Icon name="casino" /><span>Casino</span></Link>
           </div>
+          <button type="button" className="side-search" onClick={() => dispatchEvent(new Event('rv:search'))}><Icon name="search" size={18} /><span>Search games</span><kbd>Ctrl K</kbd></button>
           <nav className="side-nav">
             {favs.length > 0 && <div className="side-group"><p className="side-title">Favourites</p>{favs.map(favLink)}</div>}
             <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
             <div className="side-group">{link('/race', 'Ladder race', 'race')}{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
           </nav>
-          <button type="button" className="side-chest" onClick={() => dispatchEvent(new Event('rv:rewards'))} title="Daily chest and rakeback">
+          <button type="button" className="side-chest" onClick={() => dispatchEvent(new Event('rv:rewards'))} title="Daily chest">
             <img src="/games/3d/chest-open.webp" alt="" />
-            <span><b>Daily chest</b><small>Spin for up to $50,000</small></span>
+            <span><b>Daily chest</b><small>Free spin every day</small></span>
           </button>
         </div>
       </aside>
@@ -104,6 +105,8 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
   const [muted, setM] = useState(false);
   const [msg, setMsg] = useState('');
   const [rewards, setRewards] = useState(false);
+  const [rake, setRake] = useState(false);
+  useEffect(() => { if (!rake) return; const off = () => setRake(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off); }, [rake]);
   useEffect(() => { const on = () => (me ? setRewards(true) : join('register')); addEventListener('rv:rewards', on); return () => removeEventListener('rv:rewards', on); }, [me, join]);
   useEffect(() => setM(isMuted()), []);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
@@ -117,16 +120,17 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
       <button className="icon-btn" type="button" onClick={onMenu} aria-label="Collapse or expand menu"><Icon name="menu" /></button>
       <Link href="/" className="top-logo" aria-label="RIVAL home"><img src="/brand/rival-logo.webp" alt="RIVAL" /></Link>
       <nav className="top-nav" aria-label="Sections">
-        {TOP_NAV.map(([h, l, i]) => <Link key={h} href={h} className={path === h ? 'on' : ''}><Icon name={i} size={18} />{l}</Link>)}
+        {TOP_NAV.map(([h, l, i]) => <Link key={h} href={h} title={l} className={path === h ? 'on' : ''}><Icon name={i} size={18} />{l}</Link>)}
       </nav>
       <span className="grow" />
-      <button type="button" className="top-search" onClick={() => dispatchEvent(new Event('rv:search'))} aria-label="Search games (Ctrl+K)"><Icon name="search" size={18} /><span>Search</span><kbd>Ctrl K</kbd></button>
       {me && (
         <div className="wallet">
-          <Btc />
-          <b><span className="cur">$</span>{fmt(shown)}</b>
+          <button type="button" className="wallet-amt" aria-expanded={rake} onClick={e => { e.stopPropagation(); setRake(o => !o); }} title="Balance: click for rakeback">
+            <Btc /><b><span className="cur">$</span>{fmt(shown)}</b><Icon name="chevron-down" size={14} />
+          </button>
+          {rake && <RakebackMenu onClose={() => setRake(false)} />}
           <button type="button" className="wallet-btn" onClick={refill} title="Add 10,000 play credits">Refill</button>
-          <button type="button" className="wallet-btn gift" onClick={() => setRewards(true)} title="Daily chest and rakeback" aria-label="Rewards: daily chest and rakeback"><Icon name="gift" size={16} /></button>
+          <button type="button" className="wallet-btn gift" onClick={() => setRewards(true)} title="Daily and weekly chest, level rewards" aria-label="Rewards: daily chest, weekly chest and level rewards"><Icon name="gift" size={16} /></button>
         </div>
       )}
       {rewards && <Rewards onClose={() => setRewards(false)} />}

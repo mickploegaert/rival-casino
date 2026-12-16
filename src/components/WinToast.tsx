@@ -48,5 +48,5 @@ export function RecentStrip({ game }: { game: string }) {
     return () => removeEventListener('rival-result', on);
   }, [game]);
   if (!stage?.isConnected || !list.length) return null;
-  return createPortal(<Recent items={list.map(r => ({ id: r.id, v: `${r.multiplier >= 100 ? Math.round(r.multiplier) : r.multiplier.toFixed(2)}×`, win: r.win }))} />, stage);
+  return createPortal(<div className="recent-band"><Recent items={list.map(r => ({ id: r.id, v: `${r.multiplier >= 100 ? Math.round(r.multiplier) : r.multiplier.toFixed(2)}×`, win: r.win }))} /></div>, stage);
 }

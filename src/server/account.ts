@@ -7,7 +7,7 @@ export const START_BALANCE = 1_000_000; // 10,000.00 credits
 const SESSION_DAYS = 30;
 export const BREAKS = [24, 168, 720]; // hours: a day, a week, a month
 
-export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number; wagered: number; xp: number; avatar_at: number; raked: number; chest_day: number; muted_until: number; chest_streak: number; level_claimed: number };
+export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number; wagered: number; xp: number; avatar_at: number; raked: number; chest_day: number; muted_until: number; chest_streak: number; level_claimed: number; weekly_day: number };
 
 // Passwords: scrypt with a per-user salt, compared in constant time.
 const hashPassword = (pw: string, salt = randomBytes(16).toString('hex')) => `scrypt:${salt}:${scryptSync(pw, salt, 32).toString('hex')}`;

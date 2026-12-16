@@ -24,14 +24,14 @@ export function messages(after = 0): Msg[] {
   const rows = db.prepare(`SELECT c.id, u.id AS uid, u.avatar_at, u.name, c.text, c.kind, c.meta, u.wagered + u.xp AS wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
     FROM chat c JOIN users u ON u.id = c.user_id
     LEFT JOIN chat r ON r.id = c.reply_to AND r.hidden = 0 LEFT JOIN users ru ON ru.id = r.user_id
-    WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];
+    WHERE c.hidden = 0 AND c.id > ? AND (c.kind != 'win' OR json_extract(c.meta, '$.payout') >= ${BIG_WIN}) ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];
   return rows.reverse().map(({ meta, wagered, uid, avatar_at, ...m }) => { const l = levelOf(wagered); return { ...m,  meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color, avatar: avatar_at ? `/api/avatar/${uid}?v=${avatar_at}` : null }; });
 }
 
 // Big wins go into the chat feed as ticker lines.
-export const BIG_WIN = { multiplier: 10, payout: 5_000 }; // 10× or more, paying at least 50 credits
+export const BIG_WIN = 250_000; // wins paying $2,500 or more
 export function announceWin(userId: number, game: string, wager: number, payout: number, multiplier: number) {
-  if (multiplier < BIG_WIN.multiplier || payout < BIG_WIN.payout) return;
+  if (payout < BIG_WIN || payout <= wager) return;
   db.prepare("INSERT INTO chat (user_id, text, kind, meta, created_at) VALUES (?, '', 'win', ?, ?)")
     .run(userId, JSON.stringify({ game, wager, payout, multiplier }), Date.now());
 }
