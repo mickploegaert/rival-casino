@@ -153,7 +153,7 @@ function dbPath() {
 }
 // shortcut: one sqlite file copied through a private Vercel Blob. Saves are conditional on the blob's ETag, so a request that raced another
 // is redone on fresh data instead of overwriting it; fine for a class, move to Postgres for real traffic.
-const share = () => !!process.env.VERCEL && !!process.env.BLOB_READ_WRITE_TOKEN && process.env.RIVAL_DB !== ':memory:';
+export const share = () => !!process.env.VERCEL && !!process.env.BLOB_READ_WRITE_TOKEN && process.env.RIVAL_DB !== ':memory:';
 let dirty = false;
 let etag: string | undefined; // of the blob this instance last loaded or saved
 
@@ -204,7 +204,8 @@ export async function loadSharedDb() {
   dirty = false; // anything unsaved from an earlier request is dropped: the blob is the truth
   try {
     const { get, BlobNotFoundError } = await import('@vercel/blob');
-    const res = await get(BLOB, { access: 'private', useCache: false }).catch(e => { if (e instanceof BlobNotFoundError) return null; throw e; });
+    // ifNoneMatch: unchanged since this instance last loaded or saved it → 304 and the local file is already current.
+    const res = await get(BLOB, { access: 'private', useCache: false, ...(etag ? { ifNoneMatch: etag } : {}) }).catch(e => { if (e instanceof BlobNotFoundError) return null; throw e; });
     if (!res) { etag = undefined; return; }
     if (res.statusCode !== 200 || !res.stream) return;
     etag = res.blob.etag;

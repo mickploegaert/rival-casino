@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { loadSharedDb, saveSharedDb, UserError } from './db.ts';
+import { loadSharedDb, saveSharedDb, share, UserError } from './db.ts';
 import { userByToken, type User } from './account.ts';
 
 export const SESSION = 'rival_session';
@@ -25,13 +25,23 @@ export function route(fn: (req: Request, user: User | null) => unknown, needsUse
       return Response.json({ error: 'Something went wrong' }, { status: 500 });
     }
   };
-  return async (req: Request) => {
+  const run = async (req: Request) => {
     // Another instance saved while we worked: redo the request on its copy (the body can be read only once, so replay a clone).
     for (let attempt = 0; ; attempt++) {
       const res = await once(attempt < 3 ? req.clone() : req);
       if ((await saveSharedDb()) || attempt >= 3) return res;
     }
   };
+  // With the shared database, one request at a time per instance: Vercel runs requests side by side in one instance, and a poll that
+  // reloaded the file (and reset its dirty flag) in the middle of a login used to drop the new session, so the player looked signed in but got 401s.
+  return (req: Request) => (share() ? exclusive(() => run(req)) : run(req));
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queue.then(fn, fn);
+  queue = next.catch(() => {});
+  return next;
 }
 
 export const body = async (req: Request) => {
