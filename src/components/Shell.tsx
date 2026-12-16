@@ -66,7 +66,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {favs.length > 0 && <div className="side-group"><p className="side-title">Favourites</p>{favs.map(favLink)}</div>}
             <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
             <div className="side-group">{link('/race', 'Ladder race', 'race')}{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
-            <ThemePick />
           </nav>
         </div>
       </aside>
@@ -175,19 +174,6 @@ function AccountMenu({ flash }: { flash: (t: string) => void }) {
           <button type="button" onClick={logout}>Sign out</button>
         </div>
       )}
-    </div>
-  );
-}
-
-const THEMES = [['night', 'Night', '#18152F', '#9565FF'], ['royal', 'Royal', '#1E1230', '#D9A632'], ['blue', 'Midnight blue', '#112038', '#3D7BFF'], ['classic', 'Classic', '#17151F', '#C4AEFF']] as const;
-function ThemePick() {
-  const [t, setT] = useState('night');
-  useEffect(() => setT(document.documentElement.dataset.theme || 'night'), []);
-  const pick = (k: string) => { setT(k); document.documentElement.dataset.theme = k; try { localStorage.setItem('rival-theme', k); } catch {} };
-  return (
-    <div className="theme-pick" role="group" aria-label="Colour theme">
-      <span>Theme</span>
-      {THEMES.map(([k, label, a, b]) => <button key={k} type="button" title={label} aria-label={`${label} theme`} aria-pressed={t === k} style={{ '--a': a, '--b': b } as React.CSSProperties} onClick={() => pick(k)} />)}
     </div>
   );
 }

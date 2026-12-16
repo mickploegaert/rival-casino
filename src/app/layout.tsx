@@ -14,7 +14,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* set the saved colour theme before first paint, so the page does not flash the default */}
-        <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('rival-theme')||'night'}catch(e){}" }} />
       </head>
       <body>
         <WalletProvider>

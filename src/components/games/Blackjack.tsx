@@ -124,7 +124,7 @@ export default function Blackjack() {
     setV(r);
     const wait = revealMs(fresh ? null : old, r, fresh, fast);
     const newCards = r.hands.reduce((t, h) => t + h.cards.length, 0) + r.dealer.length - (old && body.action !== 'start' ? old.hands.reduce((t, h) => t + h.cards.length, 0) + old.dealer.length : 0);
-    for (let k = 0; k < Math.min(newCards, 6); k++) setTimeout(sfx.card, k * (fast ? 60 : 120));
+    for (let k = 0; k < Math.min(newCards, 6); k++) setTimeout(sfx.deal, k * (fast ? 60 : 120));
     if (fresh && r.balance !== undefined) b.wallet.setBalance(r.balance); // the bet leaves the wallet straight away
     const settle = () => {
       setShown({ r, round: thisRound });
@@ -133,7 +133,7 @@ export default function Blackjack() {
       const stake = r.wager * r.hands.reduce((t, h) => t + h.bet, 0) + r.insured + (r.side.pair?.stake ?? 0) + (r.side.trio?.stake ?? 0);
       const bj = r.hands.length === 1 && outcome(r.hands[0], r, true)?.[0] === 'Blackjack';
       if (bj) { setNatural(true); sfx.blackjack(); }
-      if ((r.payout ?? 0) > stake) { if (!bj) sfx.win(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else sfx.chip();
+      if ((r.payout ?? 0) > stake) { if (!bj) sfx.cashout(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else sfx.chip();
     };
     setTimeout(settle, wait);
     const h = r.hands[r.active];
@@ -207,7 +207,7 @@ export default function Blackjack() {
               </div>
               {s && <span key={round} className="bj-total">{s.dealerTotal}</span>}
             </div>
-            {s?.insurance === 'taken' && <span className="bj-chip-note">Insured {fmt(s.insured)}</span>}
+            {s?.insurance === 'taken' && <span className="bj-chip-note">Insured ${fmt(s.insured)}</span>}
           </div>
 
           <div className={`bj-spots n${v?.hands.length ?? 1}`}>
@@ -224,8 +224,8 @@ export default function Blackjack() {
                     </div>
                     {sh && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{sh.soft && sh.total < 21 ? `${sh.total - 10}/${sh.total}` : sh.total}</span>}
                   </div>
-                  <span className="bj-bet"><Btc size={14} /><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span></span>
-                  {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · ${fmt(paid)}` : ''}</span>}
+                  <span className="bj-bet"><small>Bet</small><Btc size={16} /><span>${fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span></span>
+                  {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · $${fmt(paid)}` : ''}</span>}
                 </div>
               );
             })}
@@ -233,7 +233,7 @@ export default function Blackjack() {
           {s && (s.side.pair || s.side.trio) && (
             <div className="bj-sides">
               {(['pair', 'trio'] as const).map(k => { const sb = s.side[k]; return sb && (
-                <span key={k} className={`bj-pill ${sb.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {sb.pays ? `${sb.name} · ${fmt(sb.stake * sb.pays)}` : 'no win'}</span>
+                <span key={k} className={`bj-pill ${sb.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {sb.pays ? `${sb.name} · $${fmt(sb.stake * sb.pays)}` : 'no win'}</span>
               ); })}
             </div>
           )}

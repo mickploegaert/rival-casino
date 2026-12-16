@@ -294,3 +294,14 @@ export function playerStats(userId: number) {
 export function recentGames(userId: number) {
   return (db.prepare('SELECT game FROM bets WHERE user_id = ? GROUP BY game ORDER BY MAX(id) DESC LIMIT 5').all(userId) as { game: string }[]).map(r => r.game);
 }
+
+/** Bull Run side panel: open positions (side and leverage only, the path stays secret) and the latest results. */
+export function bullFeed(now = Date.now()) {
+  type O = { wager: number; state: string; created_at: number; name: string };
+  type B = { id: number; wager: number; payout: number; multiplier: number; detail: string; name: string };
+  const open = (db.prepare("SELECT r.wager, r.state, r.created_at, u.name FROM rounds r JOIN users u ON u.id = r.user_id WHERE r.game = 'bullrun' AND r.created_at > ? ORDER BY r.id DESC LIMIT 15")
+    .all(now - fair.BULL_TICKS * fair.BULL_TICK_MS) as O[]).map(o => { const st = JSON.parse(o.state) as { leverage: number; up: boolean }; return { name: o.name, wager: o.wager, leverage: st.leverage, up: st.up }; });
+  const done = (db.prepare("SELECT b.id, b.wager, b.payout, b.multiplier, b.detail, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE b.game = 'bullrun' ORDER BY b.id DESC LIMIT 15").all() as B[])
+    .map(b => { const d = JSON.parse(b.detail) as { leverage: number; up: boolean; bust: boolean }; return { id: b.id, name: b.name, wager: b.wager, payout: b.payout, multiplier: b.multiplier, leverage: d.leverage, up: d.up, bust: d.bust }; });
+  return { open, done };
+}

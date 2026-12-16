@@ -27,7 +27,9 @@ export function Rocket({ thrust = 1 }: { thrust?: number }) {
         <path className="rk-fo" d="M24 23 C6 20 -24 28 -58 32 C-24 36 6 44 24 41 Z" fill="url(#rk-flame-o)" />
         <path className="rk-fi" d="M24 26.5 C12 26 -6 30 -26 32 C-6 34 12 38 24 37.5 Z" fill="url(#rk-flame-i)" />
       </g>
-      <path d="M31 23 L21 20.5 Q19 32 21 43.5 L31 41 Z" fill="url(#rk-nozzle)" />
+      <path d="M32 22 L17 17 Q13 32 17 47 L32 42 Z" fill="url(#rk-nozzle)" />
+      <path d="M17 17 Q13 32 17 47" stroke="#c9c2df" strokeWidth="1.6" fill="none" opacity=".7" />
+      <ellipse cx="16" cy="32" rx="2.4" ry="13" fill="#ffb547" opacity=".55" />
       <path d="M38 19 L18 1 Q16 0 20 0 C34 1 48 8 58 16 Z" fill="url(#rk-purple)" />
       <path d="M38 45 L18 63 Q16 64 20 64 C34 63 48 56 58 48 Z" fill="url(#rk-purple)" />
       <path d="M30 18 C70 9 110 9 128 18 C142 24 152 29 158 32 C152 35 142 40 128 46 C110 55 70 55 30 46 Z" fill="url(#rk-metal)" />
@@ -38,8 +40,14 @@ export function Rocket({ thrust = 1 }: { thrust?: number }) {
         <rect x="30" y="0" width="8" height="64" fill="url(#rk-nozzle)" opacity=".55" />
         <path d="M40 15 C80 8 110 10 140 22" stroke="#fff" strokeWidth="3" opacity=".7" fill="none" strokeLinecap="round" />
         {[78, 108].map(cx => <circle key={cx} cx={cx} cy="45" r="1.2" fill="#6f6690" />)}
+        <path d="M76 0 V64 M112 0 V64" stroke="#8c84a8" strokeWidth=".8" opacity=".55" />
+        {[14, 22, 30, 38, 46].map(cy => <circle key={cy} cx="124.5" cy={cy + 2} r=".9" fill="#2a1270" opacity=".7" />)}
+        <rect x="30" y="38" width="130" height="16" fill="#2a2048" opacity=".18" />
       </g>
-      <circle cx="96" cy="31" r="9.5" fill="#3a3358" />
+      <path d="M46 36 L27 52 Q24 55 28 55 C40 53 52 46 58 41 Z" fill="url(#rk-purple)" stroke="#2a1270" strokeWidth=".8" />
+      <path d="M46 37 L30 51" stroke="#e6d9ff" strokeWidth="1" opacity=".6" />
+      <circle cx="96" cy="31" r="10" fill="#c9c2df" />
+      <circle cx="96" cy="31" r="8.6" fill="#3a3358" />
       <circle cx="96" cy="31" r="7" fill="url(#rk-glass)" />
       <ellipse cx="93.5" cy="28" rx="2.8" ry="1.8" fill="#fff" opacity=".85" transform="rotate(-25 93.5 28)" />
     </svg>

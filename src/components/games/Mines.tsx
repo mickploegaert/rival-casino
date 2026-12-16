@@ -35,7 +35,7 @@ export default function Mines() {
     if (r.done) {
       setEnd({ mines: r.mines ?? [], revealed, hit: r.hit, payout: r.payout ?? 0, count: c, multiplier: r.multiplier ?? 0 });
       setRound(null);
-      r.payout ? (sfx.win(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.boom();
+      r.payout ? (sfx.cashout(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.boom();
     } else setRound(r as Round);
   }
 
@@ -107,7 +107,7 @@ export default function Mines() {
         <ProfitField wager={round?.wager ?? b.units} multiplier={round?.multiplier ?? 1} />
         {round && <p className="small mut" style={{ margin: 0 }}>Next gem pays {x(round.next)}</p>}
         <Err text={b.err} />
-        {end && <p className={`result-note ${end.payout ? 'win-text' : 'lose-text'}`}>{end.payout ? `Banked ${fmt(end.payout)}` : 'Boom. The board is revealed.'}</p>}
+        {end && <p className={`result-note ${end.payout ? 'win-text' : 'lose-text'}`}>{end.payout ? `Banked $${fmt(end.payout)}` : 'Boom. The board is revealed.'}</p>}
         <Proof nonce={nonce} />
       </div>
       <div className="stage mines-stage">

@@ -22,6 +22,8 @@ export default function Crash() {
   const got = useRef({ at: 0, snap: null as Snap | null });
   const lastPhase = useRef('');
   const stage = useRef<HTMLDivElement>(null);
+  const smooth = useRef({ id: 0, e: 0 }); // shown elapsed never runs backwards when a server update lands
+  const puffs = useRef<{ id: number; x: number; y: number }[]>([]);
 
   useEffect(() => {
     const es = new EventSource('/api/crash/stream');
@@ -29,6 +31,7 @@ export default function Crash() {
       const s = JSON.parse(e.data) as Snap;
       got.current = { at: performance.now(), snap: s };
       if (lastPhase.current === 'running' && s.phase === 'crashed') sfx.boom();
+      if (lastPhase.current === 'betting' && s.phase === 'running') sfx.whoosh(1.2);
       lastPhase.current = s.phase;
       setSnap(s);
     };
@@ -39,14 +42,18 @@ export default function Crash() {
   const me = b.wallet.me;
   const mine = snap?.bets.find(p => p.name === me?.name);
   const since = clock - got.current.at;
-  const elapsed = snap?.phase === 'running' ? snap.elapsed + since : snap?.elapsed ?? 0;
+  let elapsed = snap?.phase === 'running' ? snap.elapsed + since : snap?.elapsed ?? 0;
+  if (snap?.phase === 'running') {
+    if (smooth.current.id === snap.id) elapsed = Math.max(elapsed, smooth.current.e);
+    smooth.current = { id: snap.id, e: elapsed };
+  }
   const m = snap?.phase === 'crashed' ? snap.point! : snap?.phase === 'running' ? at(elapsed) : 1;
   const startsIn = Math.max(0, (snap?.startsIn ?? 0) - since);
 
   async function place() {
     if (b.wallet.me === undefined) return;
     if (!b.wallet.me) return b.wallet.join();
-    sfx.click();
+    sfx.chip();
     b.setErr('');
     try {
       const a = parseFloat(auto);
@@ -59,7 +66,7 @@ export default function Crash() {
     try {
       const r = await api<{ balance: number; cashedAt: number }>('/api/crash', { action: 'cashout' });
       b.wallet.setBalance(r.balance);
-      sfx.win();
+      sfx.cashout();
       if (mine) showWin('crash', r.cashedAt, Math.floor(mine.wager * r.cashedAt));
     } catch (e) { b.setErr((e as Error).message); }
   }
@@ -80,6 +87,9 @@ export default function Crash() {
   const sw = stage.current?.clientWidth ?? 800, sh = stage.current?.clientHeight ?? 400;
   const slope = ((RATE * Math.exp(RATE * T)) / (maxM - 1)) * sh / (sw / maxT);
   const angle = snap?.phase === 'betting' ? -35 : -Math.atan(slope) * 180 / Math.PI;
+  // smoke trail: a puff every few frames behind the rocket, each fades out in CSS
+  if (snap?.phase === 'running' && clock - (puffs.current.at(-1)?.id ?? 0) > 70) puffs.current = [...puffs.current.filter(p => clock - p.id < 1400), { id: clock, x: px - (135 * Math.cos(angle * Math.PI / 180)) / Math.max(1, sw - 48) * 100, y: py - (135 * Math.sin(angle * Math.PI / 180)) / Math.max(1, sh - 48) * 100 }];
+  if (snap?.phase !== 'running' && puffs.current.length && snap?.phase === 'betting') puffs.current = [];
   const spot = (c: number) => { const t = Math.log(c) / RATE; return { left: `${(t / maxT) * 100}%`, top: `${100 - ((c - 1) / (maxM - 1)) * 100}%` }; };
   const color = crashed ? '#ff6b73' : '#9565FF';
   const canCash = snap?.phase === 'running' && mine && mine.cashedAt === null && mine.payout === null;
@@ -114,6 +124,7 @@ export default function Crash() {
             </>}
           </svg>
           <div className="crash-sky" aria-hidden="true">
+            {puffs.current.map(p => <i key={p.id} className="crash-puff" style={{ left: `${p.x}%`, top: `${p.y}%` }} />)}
             {snap?.bets.filter(p => p.cashedAt && p.cashedAt <= m).slice(-8).map(p => (
               <span key={p.name} className="crash-out" style={spot(p.cashedAt!)}>
                 {p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<b>{p.name}</b><em>{x(p.cashedAt!)}</em>
@@ -139,7 +150,7 @@ export default function Crash() {
             <div key={p.name} className={`player ${p.cashedAt ? 'won' : crashed ? 'lost' : ''}`}>
               <span className="crash-name">{p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<span>{p.name}</span></span>
               <span className="mut">{p.cashedAt ? x(p.cashedAt) : crashed ? 'bust' : '—'}</span>
-              <b className={p.cashedAt ? 'win-text' : ''}>{fmt(p.payout ?? p.wager)}</b>
+              <b className={p.cashedAt ? 'win-text' : ''}>${fmt(p.payout ?? p.wager)}</b>
             </div>
           ))}
         </div>

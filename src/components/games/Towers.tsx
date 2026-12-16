@@ -1,8 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
-import { Gem, Mine } from './icons';
-import { Yumi, type Mood } from './Yumi';
+import { Chest, Skull } from './towers/Items';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
@@ -16,15 +15,6 @@ type Round = { wager: number; difficulty: Diff; doors: number; level: number; pi
 type Res = Partial<Round> & { done: boolean; bombs?: number[][]; payout?: number; balance?: number; nonce?: number; multiplier?: number };
 type End = { bombs: number[][]; picks: number[]; payout: number; multiplier: number; diff: Diff };
 
-const LINES: Record<Mood, string[]> = {
-  idle: ['Pick a door, I will climb with you!', 'Nine floors. Do not look down.', 'Ready when you are!'],
-  happy: ['Yay! One more!', 'Nice pick!', 'Keep going!', 'I knew it was that one!'],
-  nervous: ['Eek… it is so high up here.', 'Maybe cash out…?', 'My knees are shaking!'],
-  cry: ['Waaah! Why that door?!', 'Noooo… we were so close!', 'I want to go home…'],
-  cheer: ['We did it!', 'Rich! Well, play-money rich.', 'Best climb ever!'],
-};
-const pickLine = (m: Mood) => LINES[m][Math.floor(Math.random() * LINES[m].length)];
-
 export default function Towers() {
   const b = useBet();
   const a = useAuto();
@@ -33,17 +23,8 @@ export default function Towers() {
   const [round, setRound] = useState<Round | null>(null);
   const [end, setEnd] = useState<End | null>(null);
   const [nonce, setNonce] = useState<number>();
-  const [mood, setMood] = useState<Mood>('idle');
-  const [line, setLine] = useState(LINES.idle[0]);
-  const moodTimer = useRef(0);
   const auto = a.mode === 'auto';
 
-  const feel = (m: Mood, back?: Mood) => {
-    setMood(m); setLine(pickLine(m));
-    clearTimeout(moodTimer.current);
-    if (back) moodTimer.current = window.setTimeout(() => { setMood(back); setLine(pickLine(back)); }, 1100);
-  };
-  useEffect(() => () => clearTimeout(moodTimer.current), []);
   useEffect(() => { api<{ round: Round | null }>('/api/play?game=towers').then(r => { if (r.round) { setRound(r.round); setDiff(r.round.difficulty); } }).catch(() => {}); }, []);
 
   function apply(r: Res, picks: number[], d: Diff) {
@@ -52,13 +33,13 @@ export default function Towers() {
     if (r.done) {
       setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0, multiplier: r.multiplier ?? 0, diff: d });
       setRound(null);
-      if (r.payout) { sfx.win(); showWin('towers', r.multiplier ?? 0, r.payout); feel('cheer'); } else { sfx.boom(); feel('cry'); }
+      if (r.payout) { sfx.cashout(); showWin('towers', r.multiplier ?? 0, r.payout); } else sfx.curse();
     } else setRound(r as Round);
   }
   async function start(units = b.units) {
     sfx.click();
     const r = await b.send<Res>({ game: 'towers', action: 'start', wager: units, difficulty: diff });
-    if (r) { setEnd(null); apply(r, [], diff); feel('idle'); }
+    if (r) { setEnd(null); apply(r, [], diff); }
     return r;
   }
   async function pick(col: number, cur = round) {
@@ -66,7 +47,7 @@ export default function Towers() {
     const picks = [...cur.picks, col];
     const r = await b.send<Res>({ game: 'towers', action: 'pick', col });
     if (!r) return null;
-    if (!r.done || r.payout) { sfx.gem(); if (!r.done) feel('happy', picks.length >= 5 || diff === 'expert' || diff === 'master' ? 'nervous' : 'idle'); }
+    if (!r.done || r.payout) sfx.chest(picks.length);
     apply(r, picks, cur.difficulty);
     return r;
   }
@@ -121,10 +102,6 @@ export default function Towers() {
       </div>
 
       <div className="stage towers-stage">
-        <div className="yumi-side">
-          <p className={`yumi-say mood-${mood}`} aria-live="polite">{line}</p>
-          <Yumi mood={mood} />
-        </div>
         <div className="tower">
           {Array.from({ length: LEVELS }, (_, k) => LEVELS - 1 - k).map(level => {
             const active = !!round && !a.running && level === picks.length;
@@ -138,7 +115,7 @@ export default function Towers() {
                   return (
                     <button key={col} className={`tile ${cls}`} disabled={!active || b.busy} onClick={() => pick(col)}
                       aria-label={`Floor ${level + 1}, door ${col + 1}${picked && !bomb ? ', safe' : bomb ? ', trap' : ''}`}>
-                      {picked && !bomb ? <Gem /> : bomb ? <Mine /> : end ? <Gem /> : null}
+                      {picked && !bomb ? <Chest /> : bomb ? <Skull /> : end ? <Chest open={false} /> : null}
                     </button>
                   );
                 })}

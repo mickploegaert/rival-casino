@@ -53,7 +53,7 @@ export default function Plinko() {
       b.wallet.release(ball.res.payout);
       setLit(ball.res.bucket);
       setLast(ball.res);
-      ball.res.multiplier >= 1 ? sfx.win() : sfx.lose();
+      sfx.bucket(ball.res.multiplier);
       showWin('plinko', ball.res.multiplier, ball.res.payout);
     }
     setNow(t);

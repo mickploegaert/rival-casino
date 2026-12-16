@@ -19,7 +19,7 @@ export default function Limbo() {
   const t = Math.max(1.01, parseFloat(target) || 1.01);
 
   async function go(units = b.units) {
-    sfx.click();
+    sfx.whoosh(0.6);
     const r = await b.send<Res>({ game: 'limbo', wager: units, target: t });
     if (!r) return null;
     b.wallet.setBalance(r.balance);

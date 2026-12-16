@@ -49,10 +49,11 @@ function HouseDuel() {
       const p = Math.min(1, (now - t0) / 1400);
       const e = 1 - (1 - p) ** 3;
       setShown([r.you * e, r.rival * e]);
-      if (now - lastTick > 70) { sfx.tick(); lastTick = now; }
+      if (now - lastTick > 500 && p < .7) { sfx.rattle(); lastTick = now; }
       if (p < 1) raf.current = requestAnimationFrame(step);
       else {
         setSettled(true);
+        sfx.clash();
         setBubbles(bu => ({ id: bu.id + 1, rival: pick(r.you > r.rival ? RIVAL_SAYS.lose : r.you < r.rival ? RIVAL_SAYS.win : RIVAL_SAYS.tie) })); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
@@ -156,7 +157,7 @@ function PlayerDuels() {
               {data.open.map(d => (
                 <div key={d.id} className="rv-card duel-card">
                   <span className="avatar">{d.name[0].toUpperCase()}</span>
-                  <span className="who"><b>{d.name}</b><span>{fmt(d.wager)} · hash {d.hash.slice(0, 8)}…</span></span>
+                  <span className="who"><b>{d.name}</b><span>${fmt(d.wager)} · hash {d.hash.slice(0, 8)}…</span></span>
                   {d.name === name
                     ? <button className="rv-btn ghost" onClick={() => act({ action: 'cancel', id: d.id })}>Withdraw</button>
                     : <button className="rv-btn" onClick={() => act({ action: 'accept', id: d.id })}>Accept</button>}

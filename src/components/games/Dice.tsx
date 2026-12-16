@@ -23,7 +23,7 @@ export default function Dice() {
   const flip = () => { setUnder(u => !u); setTarget(t => r2(100 - t)); };
 
   async function roll(units = b.units) {
-    sfx.click();
+    sfx.rattle();
     const r = await b.send<Res>({ game: 'dice', wager: units, target, under });
     if (!r) return null;
     b.wallet.setBalance(r.balance);
