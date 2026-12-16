@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, fmt, x } from '@/lib/client';
 import { useWallet } from '@/components/Wallet';
-import { LevelRing } from '@/components/Level';
-import { levelOf, TIERS, xpFor } from '@/lib/levels';
+import { LevelRing, badgeOf } from '@/components/Level';
+import { levelOf, TIERS, xpFor, CHEST_TIERS } from '@/lib/levels';
 import { gameBySlug } from '@/lib/games';
 import { useRef } from 'react';
 
@@ -21,15 +21,28 @@ export default function Profile() {
   if (me === null) return <div className="wrap page"><h1>Your stats</h1><button className="rv-btn" onClick={() => join('register')}>Register to track your stats</button></div>;
   const l = levelOf(me?.wagered ?? 0);
   const profit = s ? s.totals.paid - s.totals.wagered : 0;
+  const ti = TIERS.findLastIndex(t => l.level >= t.from), nextTier = TIERS[ti + 1];
+  const tierProgress = nextTier ? Math.min(1, Math.max(0, (l.xp - xpFor(TIERS[ti].from)) / (xpFor(nextTier.from) - xpFor(TIERS[ti].from)))) : 1;
   return (
     <div className="wrap page profile">
       <section className="panel profile-head">
         {me ? <AvatarEdit /> : <div className="skeleton" style={{ width: 96, height: 96, borderRadius: '50%' }} />}
+        <div className="profile-badge" title={`${l.tier} · level ${l.level}`} style={{ backgroundImage: `url(${badgeOf(l.level)})` }}><b>{l.level}</b><small>{l.tier}</small></div>
         <div className="grow">
           <h1>{me?.name ?? <span className="skeleton" style={{ display: 'inline-block', width: 160, height: 36 }} />}</h1>
           <p className="mut"><b style={{ color: l.color }}>{l.tier}</b> · Level {l.level}{l.level < 50 ? ` · ${Math.round(l.next - l.xp).toLocaleString('en')} credits wagered to level ${l.level + 1}` : ' · top level'}</p>
           <div className="xp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.progress * 100)} aria-label="Progress to next level"><span style={{ width: `${l.progress * 100}%`, background: l.color }} /></div>
         </div>
+        {nextTier ? (
+          <div className="next-tier">
+            <img src={`/brand/badge-${nextTier.name.toLowerCase()}.webp`} alt="" />
+            <div>
+              <small>Next tier</small><b style={{ color: nextTier.color }}>{nextTier.name} at level {nextTier.from}</b>
+              <div className="xp-bar thin" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tierProgress * 100)} aria-label={`Progress to ${nextTier.name}`}><span style={{ width: `${tierProgress * 100}%`, background: nextTier.color }} /></div>
+              <small>Unlocks a ×{CHEST_TIERS[ti + 1]} daily chest (now ×{CHEST_TIERS[ti]}) and the {nextTier.name} badge</small>
+            </div>
+          </div>
+        ) : <div className="next-tier"><div><small>Top tier</small><b>Rival · ×{CHEST_TIERS[ti]} daily chest</b></div></div>}
       </section>
 
       <div className="stat-tiles">
@@ -65,10 +78,10 @@ export default function Profile() {
 
       <section className="panel">
         <h3>Levels and badges</h3>
-        <p className="mut small">Every credit you wager counts towards your level. Play money only; levels unlock profile borders.</p>
+        <p className="mut small">Every credit you wager counts towards your level. Each new level pays a reward in Rewards, and each tier gives a bigger daily chest and its own badge.</p>
         <div className="tier-row">{TIERS.map(t => (
           <div key={t.name} className={`tier-card ${l.level >= t.from ? 'got' : ''}`} style={{ '--tc': t.color } as React.CSSProperties}>
-            <span className="tier-gem" aria-hidden="true" /><b>{t.name}</b><small>Level {t.from}+ · {xpFor(t.from).toLocaleString('en')} credits</small>
+            <img className="tier-badge" src={`/brand/badge-${t.name.toLowerCase()}.webp`} alt="" /><b>{t.name}</b><small>Level {t.from}+ · {xpFor(t.from).toLocaleString('en')} credits</small><small className="tier-perk">Daily chest ×{CHEST_TIERS[TIERS.indexOf(t)]}</small>
           </div>))}
         </div>
       </section>

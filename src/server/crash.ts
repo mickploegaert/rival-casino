@@ -9,7 +9,7 @@ export const BET_MS = 7000; // betting window before take-off
 export const PAUSE_MS = 3000; // after a crash, before the next window
 const SALT = 'rival-crash'; // public; the per-round seed is secret until the round ends
 
-type Bet = { userId: number; name: string; avatar: string | null; wager: number; auto: number | null; cashedAt?: number; payout?: number };
+type Bet = { userId: number; name: string; avatar: string | null; lvl: number; wager: number; auto: number | null; cashedAt?: number; payout?: number };
 type Phase = 'betting' | 'running' | 'crashed';
 type State = { id: number; seed: string; hash: string; point: number; phase: Phase; opensAt: number; startedAt: number; endedAt: number; bets: Map<number, Bet>; history: { id: number; point: number }[] };
 
@@ -95,8 +95,8 @@ export function placeBet(userId: number, name: string, b: Record<string, unknown
     db.prepare('INSERT INTO crash_bets (round_id, user_id, wager, auto) VALUES (?, ?, ?, ?)').run(s.id, userId, wager, auto);
     return bal;
   });
-  const av = (db.prepare('SELECT avatar_at FROM users WHERE id = ?').get(userId) as { avatar_at: number | null } | undefined)?.avatar_at;
-  s.bets.set(userId, { userId, name, avatar: av ? `/api/avatar/${userId}?v=${av}` : null, wager, auto });
+  const u = db.prepare('SELECT avatar_at, wagered + xp AS lvl FROM users WHERE id = ?').get(userId) as { avatar_at: number | null; lvl: number } | undefined;
+  s.bets.set(userId, { userId, name, avatar: u?.avatar_at ? `/api/avatar/${userId}?v=${u.avatar_at}` : null, lvl: u?.lvl ?? 0, wager, auto });
   return { balance, round: s.id };
 }
 
@@ -119,7 +119,7 @@ export function snapshot(now = Date.now()) {
     startsIn: Math.max(0, s.startedAt - now),
     elapsed: s.phase === 'betting' ? 0 : (s.phase === 'crashed' ? s.endedAt : now) - s.startedAt,
     ...(s.phase === 'crashed' ? { point: s.point, seed: s.seed } : {}),
-    bets: [...s.bets.values()].map(b => ({ name: b.name, avatar: b.avatar, wager: b.wager, cashedAt: b.cashedAt ?? null, payout: b.payout ?? null })),
+    bets: [...s.bets.values()].sort((a, b) => b.wager - a.wager).map(b => ({ name: b.name, avatar: b.avatar, lvl: b.lvl, wager: b.wager, cashedAt: b.cashedAt ?? null, payout: b.payout ?? null })),
     history: s.history,
   };
 }

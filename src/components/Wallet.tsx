@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client';
 
 export type Me = { name: string; balance: number; clientSeed: string; nonce: number; seedHash: string; hasPassword: boolean; pausedUntil: number; wagered: number; avatar: string | null };
@@ -23,11 +23,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [dialog, setDialog] = useState<Mode | null>(null);
   const reload = useCallback(async () => { setMe((await api<{ user: Me | null }>('/api/me')).user); }, []);
   useEffect(() => { reload().catch(() => setMe(null)); }, [reload]);
+  const fresh = useRef<ReturnType<typeof setTimeout>>(undefined); // after a burst of bets, refresh once so wagered (the level) stays current
 
   const value: Wallet = {
     me,
     shown: (me?.balance ?? 0) - held,
-    setBalance: units => setMe(m => m && { ...m, balance: units }),
+    setBalance: units => { setMe(m => m && { ...m, balance: units }); clearTimeout(fresh.current); fresh.current = setTimeout(() => reload().catch(() => {}), 2500); },
     hold: units => setHeld(h => h + units),
     release: units => setHeld(h => h - units),
     reload,

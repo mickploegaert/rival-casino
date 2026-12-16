@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err } from './kit';
-import { x } from '@/lib/client';
+import { x, fmt } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin, noteResult } from '@/lib/winToast';
 import { plinkoTable, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
@@ -63,6 +63,7 @@ export default function Plinko() {
     raf.current = balls.current.length ? requestAnimationFrame(tick) : 0;
   }
 
+  const [many, setMany] = useState(1);
   async function drop(units = b.units) {
     sfx.click();
     const r = await b.send<Res>({ game: 'plinko', wager: units, rows, risk });
@@ -73,6 +74,13 @@ export default function Plinko() {
     balls.current.push({ id: id.current++, pts: waypoints(r.path), t0: performance.now(), res: r });
     if (!raf.current) raf.current = requestAnimationFrame(tick);
     return { wager: units, payout: r.payout };
+  }
+
+  /** Manual mode: drop 1, 5 or 10 balls in a row, each its own bet, a short gap apart. */
+  async function dropMany() {
+    let last = null;
+    for (let k = 0; k < many; k++) { last = await drop(); if (!last) break; if (k < many - 1) await new Promise(res => setTimeout(res, 140)); }
+    return last;
   }
 
   function pos(ball: Ball, back = 0): [number, number] {
@@ -98,7 +106,14 @@ export default function Plinko() {
           <input id="pl-rows" className="mines-range" type="range" min={8} max={16} step={1} value={rows} disabled={inFlight || a.running} onChange={e => setRows(+e.target.value)}
             style={{ '--p': `${((rows - 8) / 8) * 100}%` } as React.CSSProperties} />
         </div>
-        <BetButton a={a} b={b} busy={b.busy} label="Drop ball" once={drop} />
+        {a.mode === 'manual' && (
+          <div><label>Balls per click</label>
+            <div className="seg" role="group" aria-label="Balls per click">
+              {[1, 5, 10].map(n => <button key={n} type="button" className={many === n ? 'on' : ''} aria-pressed={many === n} disabled={b.busy} onClick={() => setMany(n)}>{n}×</button>)}
+            </div>
+          </div>
+        )}
+        <BetButton a={a} b={b} busy={b.busy} label={a.mode === 'manual' && many > 1 ? `Drop ${many} balls · $${fmt(b.units * many)}` : 'Drop ball'} once={a.mode === 'manual' ? dropMany : drop} />
         <Err text={b.err} />
         {last && <p className={`result-note ${last.multiplier >= 1 ? 'win-text' : 'lose-text'}`}>Landed on {x(last.multiplier)}</p>}
         <Proof nonce={last?.nonce} />

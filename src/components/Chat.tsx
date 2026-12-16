@@ -70,6 +70,12 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
   }, [msgs]);
   const onScroll = () => { const el = list.current; if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200); };
+  // While scrolled up: count what arrived since, and whether someone mentioned you.
+  const seen = useRef(0);
+  useEffect(() => { if (!away) seen.current = msgs.at(-1)?.id ?? 0; }, [away, msgs]);
+  const unseen = away ? msgs.filter(m => m.id > seen.current) : [];
+  const mentionsMe = (m: Msg) => !!me && m.kind === 'msg' && m.name !== me.name && (m.reply_name === me.name || new RegExp(`@${me.name}\\b`, 'i').test(m.text));
+  const withMentions = (t: string) => t.split(/(@[A-Za-z0-9_]+)/).map((part, i) => (i % 2 ? <b key={i} className={`at ${me && part.slice(1).toLowerCase() === me.name.toLowerCase() ? 'me' : ''}`}>{part}</b> : part));
   const toBottom = () => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' });
 
   useEffect(() => { if (wait > 0) { const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); } }, [wait]);
@@ -133,10 +139,10 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         ) : m.kind === 'rain' ? (
           <p key={m.id} className="chat-line rain-line"><span className="tick" aria-hidden="true">☂</span><span><b>@{m.name}</b> made it rain <b className="amt">{fmt(m.meta.amount)}</b> on {m.meta.people} chatter{m.meta.people === 1 ? '' : 's'} ({fmt(m.meta.each)} each)</span></p>
         ) : (
-          <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''}`}>
+          <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''} ${mentionsMe(m) ? 'mention' : ''}`}>
             {m.reply_name && <p className="quote">↪ @{m.reply_name}: {m.reply_text}</p>}
             <p className="msg-line" title={new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>
-              {m.avatar && <img className="chat-av" src={m.avatar} alt="" />}<LevelBadge level={m.level} color={m.color} /><button type="button" className="who" style={{ color: m.color }} onClick={() => showProfile(m.name)} title={`View ${m.name}`}>{m.name}:</button> {m.text}
+              {m.avatar && <img className="chat-av" src={m.avatar} alt="" />}<LevelBadge level={m.level} color={m.color} /><button type="button" className="who" style={{ color: m.color }} onClick={() => showProfile(m.name)} title={`View ${m.name}`}>{m.name}:</button> {withMentions(m.text)}
             </p>
             <div className="msg-acts">
               {me && <button type="button" onClick={() => setReply(m)} aria-label={`Reply to ${m.name}`}>Reply</button>}
@@ -146,7 +152,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
           </div>
         ))}
       </div>
-      {away && <button type="button" className="chat-jump" onClick={toBottom}>New messages ↓</button>}
+      {away && <button type="button" className={`chat-jump ${unseen.some(mentionsMe) ? 'at-me' : ''}`} onClick={toBottom}>{unseen.length ? `${unseen.length} new message${unseen.length === 1 ? '' : 's'}` : 'Back to latest'}{unseen.some(mentionsMe) ? ' · you were mentioned' : ''} ↓</button>}
       <form className="chat-form" onSubmit={send}>
         {reply && <p className="replying">Replying to <b>{reply.name}</b> <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply"><Icon name="close" size={12} /></button></p>}
         {err && <p className="err small" role="status">{err}</p>}

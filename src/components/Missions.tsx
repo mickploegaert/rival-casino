@@ -24,10 +24,10 @@ export function Missions() {
   const h = Math.floor(data.resetsIn / 3_600_000), m = Math.floor((data.resetsIn % 3_600_000) / 60_000);
   async function get(id: string) {
     setErr('');
-    try { setData(await api('/api/missions', { id })); sfx.win(); reload(); } catch (e) { setErr((e as Error).message); }
+    try { setData(await api('/api/missions', { id })); sfx.win(); reload(); dispatchEvent(new Event('rv:refresh-notes')); } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <section className="panel missions">
+    <section className="panel missions" id="missions">
       <div className="missions-head"><h3>Daily missions</h3><span className="mut small">New in {h}h {m}m</span></div>
       <div className="missions-list">
         {data.list.map(x => {

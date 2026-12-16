@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { db, tx, UserError } from './db.ts';
 import { ledger } from './account.ts';
-import { levelOf, TIERS } from '../lib/levels.ts';
+import { levelOf, TIERS, CHEST_TIERS } from '../lib/levels.ts';
+export { CHEST_TIERS };
 import { announceWin } from './chat.ts';
 
 /** Rakeback: a share of everything wagered since the last claim. */
@@ -14,7 +15,6 @@ export const CHEST: { credits: number; weight: number }[] = [
   { credits: 2_500, weight: 55 }, { credits: 5_000, weight: 25 }, { credits: 10_000, weight: 9 }, { credits: 50_000, weight: 1 },
 ];
 /** The daily chest grows with your level tier: Bronze ×1 up to Rival ×12, each tier with its own chest. */
-export const CHEST_TIERS = [1, 2, 3, 5, 8, 12];
 const CHEST_LOOK = ['bronze', 'silver', 'gold', 'gold', 'gold', 'gold'];
 const tierOf = (level: number) => TIERS.findLastIndex(t => level >= t.from);
 /** Weekly chest: unlocked by a 7-day streak, once every 7 days. Credits, weights sum to 1000. */

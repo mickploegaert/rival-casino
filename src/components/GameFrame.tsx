@@ -13,7 +13,7 @@ import { GAMES, gameBySlug, artOf } from '@/lib/games';
 import { isMuted, setMuted } from '@/lib/sound';
 import { getFavs, toggleFav } from '@/lib/favorites';
 
-type Mine = { game: string; wager: number; payout: number };
+type Mine = { game: string; wager: number; payout: number; created_at: number };
 
 /** Game page template: the game card with a bottom bar, then info, games for you and the bet table. */
 export function GameFrame({ slug }: { slug: string }) {
@@ -110,18 +110,49 @@ function Settings() {
   );
 }
 
+/** Live stats as on Stake: your bets on this game since you pressed Reset (or the last 50), with a running profit line. Updates after every bet. */
 function SessionStats({ slug }: { slug: string }) {
   const [bets, setBets] = useState<Mine[] | null>(null);
-  useEffect(() => { api<{ bets: Mine[] }>('/api/bets?mine').then(d => setBets(d.bets.filter(b => b.game === slug))).catch(() => setBets([])); }, [slug]);
+  const key = `rival-stats-${slug}`;
+  const [from, setFrom] = useState(() => { try { return Number(sessionStorage.getItem(key) || 0); } catch { return 0; } });
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const load = () => api<{ bets: Mine[] }>('/api/bets?mine').then(d => setBets(d.bets.filter(b => b.game === slug && b.created_at > from).reverse())).catch(() => setBets([]));
+    const soon = () => { clearTimeout(t); t = setTimeout(load, 600); };
+    load();
+    addEventListener('rival-result', soon);
+    return () => { clearTimeout(t); window.removeEventListener('rival-result', soon); };
+  }, [slug, from]);
+  const reset = () => { const now = Date.now(); try { sessionStorage.setItem(key, String(now)); } catch {} setFrom(now); };
   if (!bets) return <div className="bar-pop" role="dialog" aria-label="Stats"><p className="small mut">Loading…</p></div>;
   const wagered = bets.reduce((t, b) => t + b.wager, 0), profit = bets.reduce((t, b) => t + b.payout - b.wager, 0), wins = bets.filter(b => b.payout > b.wager).length;
+  let c = 0;
+  const pts = [0, ...bets.map(b => (c += b.payout - b.wager))];
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1, W = 260, H = 90;
+  const X = (k: number) => (k / Math.max(1, pts.length - 1)) * W, Y = (v: number) => 4 + (1 - (v - lo) / span) * (H - 8), zero = Y(0);
+  const line = pts.map((v, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join('');
   return (
-    <div className="bar-pop stats-pop" role="dialog" aria-label="Stats">
-      <p className="small mut">Your last {bets.length} bets here</p>
-      <div><span>Wagered</span><b>{fmt(wagered)}</b></div>
+    <div className="bar-pop stats-pop" role="dialog" aria-label="Live stats">
+      <div className="stats-top"><b>Live stats</b><button type="button" className="chip" onClick={reset}>Reset</button></div>
+      <p className="small mut">{from ? 'Since your reset' : 'Your last bets here'} · {bets.length} bet{bets.length === 1 ? '' : 's'}</p>
       <div><span>Profit</span><b className={profit >= 0 ? 'win-text' : 'lose-text'}>{profit >= 0 ? '+' : ''}{fmt(profit)}</b></div>
-      <div><span>Wins</span><b>{wins}</b></div>
-      <div><span>Losses</span><b>{bets.length - wins}</b></div>
+      <div><span>Wagered</span><b>{fmt(wagered)}</b></div>
+      <div><span>Wins</span><b className="win-text">{wins}</b></div>
+      <div><span>Losses</span><b className="lose-text">{bets.length - wins}</b></div>
+      <div><span>Win rate</span><b>{bets.length ? Math.round((wins / bets.length) * 100) : 0}%</b></div>
+      {pts.length > 2 ? (
+        <svg className="stats-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Profit line, now ${fmt(profit)}`}>
+          <defs>
+            <clipPath id="st-up"><rect x="0" y="0" width={W} height={zero} /></clipPath>
+            <clipPath id="st-dn"><rect x="0" y={zero} width={W} height={H - zero} /></clipPath>
+          </defs>
+          <path d={`${line}L${W},${zero}L0,${zero}Z`} fill="rgba(47,214,160,.18)" clipPath="url(#st-up)" />
+          <path d={`${line}L${W},${zero}L0,${zero}Z`} fill="rgba(229,72,77,.2)" clipPath="url(#st-dn)" />
+          <line x1="0" x2={W} y1={zero} y2={zero} stroke="rgba(255,255,255,.18)" strokeDasharray="3 3" />
+          <path d={line} fill="none" stroke="#2fd6a0" strokeWidth="2" clipPath="url(#st-up)" vectorEffect="non-scaling-stroke" />
+          <path d={line} fill="none" stroke="#e5484d" strokeWidth="2" clipPath="url(#st-dn)" vectorEffect="non-scaling-stroke" />
+        </svg>
+      ) : <p className="small mut">Play a couple of bets to see the line.</p>}
     </div>
   );
 }

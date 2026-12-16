@@ -6,6 +6,7 @@ import { Btc } from './icons';
 import { gameBySlug, artOf } from '@/lib/games';
 import type { Win, Result } from '@/lib/winToast';
 import { Recent } from './games/kit';
+import { sfx } from '@/lib/sound';
 
 /** Every Original's win: the multiplier and payout card in the middle of the game screen (as on Stake). Off a game page, a small card bottom right. */
 export function WinToasts() {
@@ -44,7 +45,7 @@ export function RecentStrip({ game }: { game: string }) {
   const [stage, setStage] = useState<Element | null>(null);
   useEffect(() => {
     setList([]);
-    const on = (e: Event) => { const r = (e as CustomEvent<Result>).detail; if (r.game !== game) return; setStage(document.querySelector('.game .stage')); setList(l => [r, ...l].slice(0, 10)); };
+    const on = (e: Event) => { const r = (e as CustomEvent<Result>).detail; if (r.game !== game) return; setStage(document.querySelector('.game .stage')); setList(l => [r, ...l].slice(0, 10)); setTimeout(sfx.chip, 120); }; // a soft tick as the chip lands
     addEventListener('rival-result', on);
     return () => removeEventListener('rival-result', on);
   }, [game]);

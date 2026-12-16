@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Icon } from './icons';
-import { bgOf, SLOTS, slotBySymbol, thumbOf } from '@/lib/slots';
+import { SLOTS, slotBySymbol } from '@/lib/slots';
 
 /**
  * Full-bleed key art behind the top bar: public/rivalbackground.png, served as AVIF/WebP in two sizes
@@ -30,12 +30,14 @@ export function HomeBackground() {
 
 type Promo = { key: string; s: string; tag: string; title: string; text: string; href: string; img: string; fit?: 'cover' | 'art'; tone: string };
 
-const art = (s: string) => slotBySymbol(s)?.img ?? '';
+// Local, resized copies of the studio art (public/featured): 480px posters and 1280px banners instead of the CDN's 1000–2560px files.
+const art = (s: string) => `/featured/${s}-poster.webp`;
+const wideArt = (s: string) => `/featured/${s}-bg.webp`;
 const PROMOS: Promo[] = [
-  { key: 'olympus', s: 'vs20olympx', tag: 'Pragmatic Play', title: 'Gates of Olympus 1000', text: 'Zeus throws multipliers at you. Your landlord can\'t touch any of it.', href: '/casino/vs20olympx', img: bgOf('vs20olympx'), tone: '#E8A93B' },
+  { key: 'olympus', s: 'vs20olympx', tag: 'Pragmatic Play', title: 'Gates of Olympus 1000', text: 'Zeus throws multipliers at you. Your landlord can\'t touch any of it.', href: '/casino/vs20olympx', img: wideArt('vs20olympx'), tone: '#E8A93B' },
   { key: 'wanted', s: '1067', tag: 'Hacksaw Gaming', title: 'Wanted Dead or a Wild', text: 'Wanted: one cowboy with nothing to lose. Literally nothing. It\'s play money.', href: '/casino/1067', img: art('1067'), tone: '#D9772B' },
   { key: 'sanq', s: 'SanQuentin', tag: 'Nolimit City', title: 'San Quentin xWays', text: 'Do the time, not the crime. Up to 150,000× and no parole officer.', href: '/casino/SanQuentin', img: art('SanQuentin'), tone: '#C2462E' },
-  { key: 'bonanza', s: 'vs20fruitswx', tag: 'Pragmatic Play', title: 'Sweet Bonanza 1000', text: 'More sugar than your dentist allows. Zero calories, zero cash.', href: '/casino/vs20fruitswx', img: bgOf('vs20fruitswx'), tone: '#FF6FB5' },
+  { key: 'bonanza', s: 'vs20fruitswx', tag: 'Pragmatic Play', title: 'Sweet Bonanza 1000', text: 'More sugar than your dentist allows. Zero calories, zero cash.', href: '/casino/vs20fruitswx', img: wideArt('vs20fruitswx'), tone: '#FF6FB5' },
   { key: 'mental', s: 'Mental', tag: 'Nolimit City', title: 'Mental', text: 'Certified insane. Recommended by 0 out of 10 therapists.', href: '/casino/Mental', img: art('Mental'), tone: '#9C8B6E' },
 ];
 
@@ -46,7 +48,7 @@ const VOL = ['', 'Low', 'Low', 'Medium', 'High', 'Very high'];
 const weekPick = () => Math.floor(Date.now() / (7 * 86_400_000)) % PROMOS.length;
 
 /** The full game tile, title included (never cropped). Pragmatic also has a wide background for the banner. */
-const poster = (p: Promo) => { const g = slotBySymbol(p.s); return g ? thumbOf(g) : p.img; };
+const poster = (p: Promo) => art(p.s);
 const wide = (p: Promo) => p.img !== poster(p);
 
 function Spotlight() {

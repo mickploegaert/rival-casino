@@ -1659,7 +1659,7 @@ kbd { min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 5px;
 @keyframes bubble-pop { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
 @media (max-width: 767px) { .rw-tabs button { font-size: 12px; white-space: nowrap; padding: 0 6px; } .rw-tiers small { font-size: 10px; } }
 /* Home: studio slots above the footer as a plain centred grid, no fade */
-.sendoff { margin-inline: 0; padding: 0 0 48px; background: none; }
+.sendoff { margin-inline: auto; padding: 0 0 48px; background: none; }
 .sendoff-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sendoff-cta { margin-top: 24px; padding-bottom: 0; }
 @media (max-width: 1099px) { .sendoff-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sendoff-grid > :nth-child(n + 9) { display: none; } }
@@ -1675,3 +1675,77 @@ kbd { min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 5px;
 .lvl-num { min-width: 0; width: 22px; height: 19px; padding: 0; border-radius: 0; right: -7px; bottom: -6px; background: center / contain no-repeat; box-shadow: none; color: #fff; font-size: 9px; text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .9); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .rw-level .lvl-badge { width: 54px; height: 47px; font-size: 18px; }
 .lvl-badge, .msg-line .lvl-badge { width: 28px; height: 24px; font-size: 10.5px; vertical-align: -7px; }
+
+/* Blackjack insurance: a gold card in the action bar */
+.bj-insure { grid-template-columns: auto 1fr auto auto; gap: 16px; padding: 14px 16px; background: linear-gradient(100deg, rgba(232, 182, 75, .16), rgba(23, 18, 48, .9) 45%); box-shadow: inset 0 0 0 1px rgba(232, 182, 75, .45), 0 0 30px rgba(232, 182, 75, .12); animation: ins-in .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes ins-in { from { opacity: 0; transform: translateY(8px); } }
+.bj-ins-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 4px; background: linear-gradient(160deg, #ffe08a, #c8901f); color: #2a1a00; box-shadow: 0 6px 18px rgba(232, 182, 75, .35); }
+.bj-ins-text { display: grid; gap: 2px; } .bj-ins-text b { font: 400 18px var(--rv-brand); letter-spacing: .02em; color: #ffe08a; text-transform: uppercase; }
+.bj-ins-text small { color: var(--rv-muted); font-size: 12.5px; line-height: 1.35; }
+.bj-ins-nums { display: flex; gap: 8px; }
+.bj-ins-nums span { display: grid; gap: 1px; padding: 6px 12px; border-radius: 4px; background: rgba(0, 0, 0, .3); min-width: 84px; }
+.bj-ins-nums small { font-size: 11px; color: var(--rv-muted); } .bj-ins-nums b { display: flex; align-items: center; gap: 5px; font: 700 15px var(--rv-display); }
+.bj-ins-btns { display: flex; gap: 8px; } .bj-ins-btns .bj-act { min-height: 48px; padding: 0 20px; }
+.bj-act.gold { background: linear-gradient(180deg, #ffd56b, #e0a42e); color: #241600; box-shadow: 0 6px 18px rgba(232, 182, 75, .35); }
+@media (max-width: 1279px) { .bj-insure { grid-template-columns: auto 1fr; } .bj-ins-nums, .bj-ins-btns { grid-column: 1 / -1; } .bj-ins-btns .bj-act { flex: 1; } }
+/* Blackjack: the results run down the left edge, clear of the dealer's cards and the shoe */
+.bj-stage > .recent-band { right: auto; width: 76px; height: auto; bottom: 0; }
+.bj-stage > .recent-band .recent { flex-direction: column; left: 14px; top: 60px; max-width: none; max-height: calc(100% - 120px); }
+.bj-stage > .recent-band .recent span { min-width: 58px; }
+@media (max-width: 767px) { .bj-stage > .recent-band { display: none; } }
+/* Bull Run: the results sit in the price row (not over the chart); the oldest drop off when space runs out */
+.bull-head { flex-wrap: nowrap; }
+.bull-head .recent { position: static; flex: 1 1 0; min-width: 0; max-width: none; }
+/* Profile: the Blender tier badge with the level on it, and what the next tier gives */
+.profile-badge { flex: none; width: 104px; height: 92px; display: grid; place-content: center; justify-items: center; background: center / contain no-repeat; filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .5)); }
+.profile-badge b { font: 400 30px/1 var(--rv-brand); color: #fff; text-shadow: 0 2px 4px #000, 0 0 10px rgba(0, 0, 0, .7); }
+.profile-badge small { font: 700 9px var(--rv-display); text-transform: uppercase; letter-spacing: .1em; color: #fff; text-shadow: 0 1px 3px #000; }
+.next-tier { flex: 0 1 320px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 4px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px var(--rv-line); }
+.next-tier img { width: 56px; height: 50px; object-fit: contain; filter: grayscale(.5) brightness(.8); }
+.next-tier > div { display: grid; gap: 4px; flex: 1; } .next-tier small { color: var(--rv-muted); font-size: 12px; } .next-tier b { font: 700 15px var(--rv-display); }
+.xp-bar.thin { height: 6px; margin: 2px 0; }
+.tier-badge { width: 64px; height: 56px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
+.tier-card:not(.got) .tier-badge { filter: grayscale(.7) brightness(.7); }
+.tier-perk { color: var(--rv-lavender) !important; font-weight: 600; }
+@media (max-width: 900px) { .profile-head { flex-wrap: wrap; } .next-tier { flex-basis: 100%; } }
+.lw-who { display: flex; align-items: center; max-width: 92px; } .lw-who .lvl-badge { flex: none; width: 22px; height: 19px; margin-right: 2px; font-size: 9px; } .lw-who .name-link { min-width: 0; }
+/* Level-up moment */
+.lvlup-scrim { z-index: 200; }
+.lvlup { position: relative; width: min(380px, calc(100vw - 32px)); display: grid; justify-items: center; gap: 8px; padding: 30px 24px 22px; border-radius: 6px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #3a2580, #150f30 70%); box-shadow: 0 0 0 1px rgba(196, 174, 255, .35), 0 30px 80px rgba(0, 0, 0, .6); animation: lvlup-in .45s cubic-bezier(.2, .9, .3, 1.25) both; }
+.lvlup.tier { background: radial-gradient(120% 80% at 50% 0%, #6b4a12, #1a1230 70%); box-shadow: 0 0 0 1px rgba(255, 214, 120, .5), 0 0 60px rgba(255, 196, 80, .25), 0 30px 80px rgba(0, 0, 0, .6); }
+@keyframes lvlup-in { from { opacity: 0; transform: scale(.85) translateY(20px); } }
+.lvlup-rays { position: absolute; top: -120px; left: 50%; width: 420px; height: 420px; margin-left: -210px; border-radius: 50%; opacity: .5; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 255, 255, .14) 0 8deg, transparent 8deg 24deg); -webkit-mask-image: radial-gradient(circle, #000 15%, transparent 60%); mask-image: radial-gradient(circle, #000 15%, transparent 60%); animation: rw-spin 14s linear infinite; }
+.lvlup-badge { position: relative; width: 128px; height: 112px; display: grid; place-items: center; background: center / contain no-repeat; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .55)); animation: lvlup-badge .8s .15s cubic-bezier(.2, 1.4, .4, 1) both; }
+.lvlup-badge b { font: 400 38px var(--rv-brand); color: #fff; text-shadow: 0 2px 6px #000; }
+@keyframes lvlup-badge { from { transform: scale(.2) rotate(-25deg); opacity: 0; } }
+.lvlup h2 { position: relative; margin: 6px 0 0; font: 400 26px var(--rv-brand); text-transform: uppercase; letter-spacing: .02em; }
+.lvlup.tier h2 { color: #ffe08a; }
+.lvlup p { position: relative; margin: 0 0 8px; color: var(--rv-muted); }
+.lvlup-btns { position: relative; display: flex; gap: 8px; }
+/* Notification bell */
+.notes { position: relative; }
+.notes .icon-btn { position: relative; }
+.notes-dot { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ff4d6d; color: #fff; font: 700 10px/16px var(--rv-display); font-style: normal; box-shadow: 0 0 0 2px var(--rv-black); }
+.notes-menu { position: absolute; top: calc(100% + 10px); right: 0; width: 320px; z-index: 60; display: grid; gap: 4px; padding: 10px; border-radius: 6px; background: var(--rv-surface); box-shadow: 0 0 0 1px var(--rv-line), 0 20px 50px rgba(0, 0, 0, .6); animation: rake-in .18s ease-out both; }
+.notes-title { padding: 4px 6px 6px; font: 700 15px var(--rv-display); }
+.note { display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.note:hover { background: rgba(255, 255, 255, .06); }
+.note img { width: 40px; height: 40px; object-fit: contain; border-radius: 4px; flex: none; }
+.note span { display: grid; gap: 1px; min-width: 0; } .note b { font-size: 14px; } .note small { color: var(--rv-muted); font-size: 12px; }
+.notes-empty { margin: 0; padding: 10px 6px; }
+@media (max-width: 767px) { .notes-menu { position: fixed; top: 70px; left: 12px; right: 12px; width: auto; } }
+/* Chat: mentions of you light up; the jump button counts what you missed */
+.chat-msg.mention { background: linear-gradient(90deg, rgba(255, 196, 80, .14), transparent 80%); box-shadow: inset 3px 0 0 #f5c542; border-radius: 4px; }
+.msg-line .at { color: var(--rv-lavender); font-weight: 700; } .msg-line .at.me { color: #ffd56b; }
+.chat-jump.at-me { background: linear-gradient(180deg, #ffd56b, #e0a42e) !important; color: #241600 !important; }
+.players-total { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: 700 13px var(--rv-display); color: var(--rv-white); } .players h3 { display: flex; align-items: center; gap: 6px; } .crash-name .lvl-badge { flex: none; margin: 0 2px; }
+.stats-pop { width: 290px; }
+.stats-top { display: flex; align-items: center; justify-content: space-between; } .stats-top b { font: 700 15px var(--rv-display); }
+.stats-chart { width: 100%; height: 90px; margin-top: 4px; border-radius: 4px; background: rgba(0, 0, 0, .25); }
+.bj-insure { grid-template-columns: auto 1fr auto; row-gap: 12px; }
+.bj-ins-btns { grid-column: 1 / -1; } .bj-ins-btns .bj-act { flex: 1; }
+.bj-ins-nums .win-text { color: var(--rv-success); }
+@media (max-width: 1279px) { .bj-insure { grid-template-columns: auto 1fr; } }
+@media (max-width: 767px) { .wallet-amt > svg:last-child { display: none; } .notes .icon-btn { width: 36px; } .topbar { gap: 2px; } }

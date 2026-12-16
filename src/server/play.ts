@@ -273,12 +273,12 @@ export function openRound(userId: number, game: Game) {
 export function recentBets(userId?: number, filter: 'all' | 'big' | 'high' | 'wins' = 'all') {
   if (userId) return db.prepare('SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.detail, b.seed_hash, b.client_seed, b.nonce, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE b.user_id = ? ORDER BY b.id DESC LIMIT 50').all(userId);
   const where = filter === 'big' ? 'b.multiplier >= 10' : filter === 'high' ? 'b.wager >= 10000' : filter === 'wins' ? 'b.payout > b.wager' : '1';
-  return db.prepare(`SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE ${where} ORDER BY b.id DESC LIMIT 15`).all();
+  return db.prepare(`SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.created_at, u.name, u.wagered + u.xp AS lvl FROM bets b JOIN users u ON u.id = b.user_id WHERE ${where} ORDER BY b.id DESC LIMIT 15`).all();
 }
 
 /** Ladder race: best multiplier each player hit this week, so skill with risk beats volume. */
 export function leaders() {
-  return db.prepare('SELECT u.name, MAX(b.multiplier) AS best, COUNT(*) AS bets FROM bets b JOIN users u ON u.id = b.user_id WHERE b.created_at > ? AND b.payout > 0 GROUP BY u.id ORDER BY best DESC LIMIT 10')
+  return db.prepare('SELECT u.name, u.wagered + u.xp AS lvl, MAX(b.multiplier) AS best, COUNT(*) AS bets FROM bets b JOIN users u ON u.id = b.user_id WHERE b.created_at > ? AND b.payout > 0 GROUP BY u.id ORDER BY best DESC LIMIT 10')
     .all(Date.now() - 7 * 86_400_000);
 }
 

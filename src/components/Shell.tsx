@@ -7,6 +7,7 @@ import { Icon, Btc } from './icons';
 import { ChatSidebar } from './Chat';
 import { Rewards, ProfileCard, RakebackMenu } from './Rewards';
 import { SearchModal } from './SearchBar';
+import { Notifications } from './Notifications';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
 import { ORIGINALS } from '@/lib/games';
@@ -15,7 +16,7 @@ import { getFavs } from '@/lib/favorites';
 import { slotBySymbol, thumbOf, STUDIOS } from '@/lib/slots';
 import { gameBySlug } from '@/lib/games';
 import { levelOf } from '@/lib/levels';
-import { LevelRing } from './Level';
+import { LevelRing, LevelUp } from './Level';
 import { WinToasts } from './WinToast';
 
 const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'casino'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
@@ -104,10 +105,10 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
   const { me, shown, join, setBalance } = useWallet();
   const [muted, setM] = useState(false);
   const [msg, setMsg] = useState('');
-  const [rewards, setRewards] = useState(false);
+  const [rewards, setRewards] = useState<false | 'chest' | 'weekly' | 'level'>(false);
   const [rake, setRake] = useState(false);
   useEffect(() => { if (!rake) return; const off = () => setRake(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off); }, [rake]);
-  useEffect(() => { const on = () => (me ? setRewards(true) : join('register')); addEventListener('rv:rewards', on); return () => removeEventListener('rv:rewards', on); }, [me, join]);
+  useEffect(() => { const on = (e: Event) => (me ? setRewards((e as CustomEvent<'chest' | 'weekly' | 'level' | undefined>).detail ?? 'chest') : join('register')); addEventListener('rv:rewards', on); return () => removeEventListener('rv:rewards', on); }, [me, join]);
   useEffect(() => setM(isMuted()), []);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
   async function refill() {
@@ -130,11 +131,13 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
           </button>
           {rake && <RakebackMenu onClose={() => setRake(false)} />}
           <button type="button" className="wallet-btn" onClick={refill} title="Add 10,000 play credits">Refill</button>
-          <button type="button" className="wallet-btn gift" onClick={() => setRewards(true)} title="Daily and weekly chest, level rewards" aria-label="Rewards: daily chest, weekly chest and level rewards"><Icon name="gift" size={16} /></button>
+          <button type="button" className="wallet-btn gift" onClick={() => setRewards('chest')} title="Daily and weekly chest, level rewards" aria-label="Rewards: daily chest, weekly chest and level rewards"><Icon name="gift" size={16} /></button>
         </div>
       )}
-      {rewards && <Rewards onClose={() => setRewards(false)} />}
+      {rewards && <Rewards onClose={() => setRewards(false)} tab={rewards} />}
+      <LevelUp wagered={me?.wagered} name={me?.name} onRewards={() => setRewards('level')} />
       <span className="grow" />
+      {me && <Notifications />}
       <button className="icon-btn" type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} onClick={() => { setMuted(!muted); setM(!muted); }}>
         <Icon name={muted ? 'mute' : 'sound'} />
       </button>

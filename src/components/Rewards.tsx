@@ -30,10 +30,10 @@ const COINS = Array.from({ length: 14 }, (_, k) => ({ a: -160 + k * 10 + (k % 3)
 const strip = (n: number) => Array.from({ length: SPINS + 6 }, (_, k) => [0, 1, 0, 2, 1, 3, 0, 4, 1, 5, 2, 6, 0, 7][k % 14] % n);
 
 /** Rewards: the daily chest (its look and prizes grow with your tier), the weekly chest for a 7-day streak, and level-up rewards. */
-export function Rewards({ onClose }: { onClose: () => void }) {
+export function Rewards({ onClose, tab: first = 'chest' }: { onClose: () => void; tab?: Tab }) {
   const { setBalance } = useWallet();
   const [r, setR] = useState<R | null>(null);
-  const [tab, setTab] = useState<Tab>('chest');
+  const [tab, setTab] = useState<Tab>(first);
   const [err, setErr] = useState('');
   const [reel, setReel] = useState<number[]>([]);
   const [offset, setOffset] = useState(0);
@@ -41,7 +41,7 @@ export function Rewards({ onClose }: { onClose: () => void }) {
   const [won, setWon] = useState<{ amount: number; base: number } | null>(null);
   const [paid, setPaid] = useState('');
   const busy = phase === 'shake' || phase === 'burst' || phase === 'spin';
-  const load = useCallback(() => api<R>('/api/rewards').then(setR).catch(e => setErr((e as Error).message)), []);
+  const load = useCallback(() => api<R>('/api/rewards').then(d => { setR(d); dispatchEvent(new Event('rv:refresh-notes')); }).catch(e => setErr((e as Error).message)), []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();

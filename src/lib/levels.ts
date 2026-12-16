@@ -8,6 +8,8 @@ export const TIERS = [
   { name: 'Rival', from: 50, color: '#C4AEFF' },
 ] as const;
 export const MAX_LEVEL = 50;
+/** Daily chest prize multiplier per tier (Bronze … Rival). */
+export const CHEST_TIERS = [1, 2, 3, 5, 8, 12];
 
 /** Credits (not units) wagered to reach a level: 0 for level 1, then growing ~n^2. Level 50 is 2.4M credits. */
 export const xpFor = (level: number) => (level <= 1 ? 0 : Math.round(1000 * (level - 1) ** 2));

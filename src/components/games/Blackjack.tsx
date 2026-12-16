@@ -274,9 +274,17 @@ export default function Blackjack() {
         </div>
         <div className="bj-actionbar">
             {offer ? (
-              <div className="bj-insure" role="group" aria-label="Insurance">
-                <p>Dealer shows an ace. Insurance costs {fmt(Math.floor(v!.wager / 2))} and pays 2 to 1.</p>
-                <div className="bj-actions">
+              <div className="bj-insure" role="group" aria-labelledby="bj-ins-t">
+                <span className="bj-ins-icon" aria-hidden="true"><Icon name="fair" size={26} /></span>
+                <div className="bj-ins-text">
+                  <b id="bj-ins-t">Insurance?</b>
+                  <small>The dealer shows an ace. If the hole card makes Blackjack, insurance pays 2 to 1.</small>
+                </div>
+                <div className="bj-ins-nums">
+                  <span><small>Costs</small><b><Btc size={13} />${fmt(Math.floor(v!.wager / 2))}</b></span>
+                  <span><small>Pays</small><b className="win-text"><Btc size={13} />${fmt(Math.floor(v!.wager / 2) * 3)}</b></span>
+                </div>
+                <div className="bj-ins-btns">
                   <button className="bj-act gold" onClick={() => act('insure')} disabled={b.busy}>Insure <kbd>I</kbd></button>
                   <button className="bj-act" onClick={() => act('noinsure')} disabled={b.busy}>No thanks <kbd>N</kbd></button>
                 </div>

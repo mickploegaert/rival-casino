@@ -6,12 +6,15 @@ import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
 import { Rocket, Boom } from './crash/Rocket';
+import { Btc } from '../icons';
+import { LevelBadge } from '../Level';
+import { levelOf } from '@/lib/levels';
 
 const RATE = 0.1; // must match CRASH_RATE in src/games/fair.ts
 const at = (ms: number) => Math.floor(Math.exp((RATE * ms) / 1000) * 100) / 100;
 type Snap = {
   id: number; hash: string; phase: 'betting' | 'running' | 'crashed'; now: number; startsIn: number; elapsed: number;
-  point?: number; seed?: string; bets: { name: string; avatar: string | null; wager: number; cashedAt: number | null; payout: number | null }[]; history: { id: number; point: number }[];
+  point?: number; seed?: string; bets: { name: string; avatar: string | null; lvl: number; wager: number; cashedAt: number | null; payout: number | null }[]; history: { id: number; point: number }[];
 };
 
 export default function Crash() {
@@ -154,11 +157,11 @@ export default function Crash() {
           {snap?.phase === 'betting' && <div className="phase-bar" style={{ width: `${(startsIn / 7000) * 100}%` }} />}
         </div>
         <div className="players">
-          <h3>Players <span className="mut">{snap?.bets.length ?? 0}</span></h3>
+          <h3>Players <span className="mut">{snap?.bets.length ?? 0}</span>{!!snap?.bets.length && <span className="players-total"><Btc size={13} />${fmt(snap.bets.reduce((t, p) => t + p.wager, 0))}</span>}</h3>
           {!snap?.bets.length && <p className="mut small">No bets yet this round.</p>}
           {snap?.bets.map(p => (
             <div key={p.name} className={`player ${p.cashedAt ? 'won' : crashed ? 'lost' : ''}`}>
-              <span className="crash-name">{p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<span>{p.name}</span></span>
+              <span className="crash-name">{p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<LevelBadge level={levelOf(p.lvl).level} color={levelOf(p.lvl).color} /><span>{p.name}</span></span>
               <span className="mut">{p.cashedAt ? x(p.cashedAt) : crashed ? 'bust' : '—'}</span>
               <b className={p.cashedAt ? 'win-text' : ''}>${fmt(p.payout ?? p.wager)}</b>
             </div>
