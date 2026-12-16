@@ -72,7 +72,8 @@ function HouseDuel() {
         <p className="mut small">You and the house rival each roll 0–100 from your seeds. Higher roll wins.</p>
         <Proof nonce={res?.nonce} />
       </div>
-      <div className="stage arena">
+      <div className={`stage arena ${settled ? '' : 'clashing'}`}>
+        {(['l', 'r'] as const).map(k => <span key={k} className={`arena-torch ${k}`} aria-hidden="true"><i className="flame" /><img src="/games/3d/torch.webp" alt="" /></span>)}
         <div className="arena-row">
           {([['you', b.wallet.me?.name ?? 'You', b.wallet.me?.avatar ?? null, youLead, rivalLead, shown[0], res?.you, '#9565FF'],
              ['rival', 'The Rival', '/games/duel.webp', rivalLead, youLead, shown[1], res?.rival, '#ff4d6d']] as const).map(([who, name, av, won, lost, val, roll, tone]) => (
@@ -102,7 +103,7 @@ function HouseDuel() {
   );
 }
 
-type Open = { id: number; wager: number; hash: string; name: string };
+type Open = { id: number; wager: number; hash: string; name: string; invited: number; invitee: string | null };
 type Mine = { id: number; wager: number; status: string; hash: string; seed: string | null; client_seed: string | null; creator: string; opponent: string | null; creator_roll: number | null; opponent_roll: number | null; mine_created: number };
 
 function PlayerDuels() {
@@ -158,9 +159,9 @@ function PlayerDuels() {
           {!data.open.length ? <p className="empty">No open challenges right now. Post one and wait for a rival.</p> : (
             <div className="duel-cards">
               {data.open.map(d => (
-                <div key={d.id} className="rv-card duel-card">
+                <div key={d.id} className={`rv-card duel-card ${d.invited ? 'invited' : ''}`}>
                   <span className="avatar">{d.name[0].toUpperCase()}</span>
-                  <span className="who"><b>{d.name}</b><span>${fmt(d.wager)} · hash {d.hash.slice(0, 8)}…</span></span>
+                  <span className="who"><b>{d.name}</b><span>{d.invited ? 'challenged you · ' : d.invitee ? `private, for ${d.invitee} · ` : ''}${fmt(d.wager)} · hash {d.hash.slice(0, 8)}…</span></span>
                   {d.name === name
                     ? <button className="rv-btn ghost" onClick={() => act({ action: 'cancel', id: d.id })}>Withdraw</button>
                     : <button className="rv-btn" onClick={() => act({ action: 'accept', id: d.id })}>Accept</button>}

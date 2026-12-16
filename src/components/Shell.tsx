@@ -18,6 +18,8 @@ import { gameBySlug } from '@/lib/games';
 import { levelOf } from '@/lib/levels';
 import { LevelRing, LevelUp } from './Level';
 import { WinToasts } from './WinToast';
+import { Tilt } from './Tilt';
+import { FriendsList } from './Friends';
 
 const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'casino'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
 const INSIDE = [['/fairness', 'Fairness', 'fair'], ['/history', 'My bets', 'bets'], ['/responsible', 'Responsible play', 'care']] as const;
@@ -27,6 +29,7 @@ const store = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1'
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const { me } = useWallet();
   const [collapsed, setCollapsed] = useState(false);
   const [chat, setChat] = useState(false);
   const [menu, setMenu] = useState(false); // phones: the sidebar as a drawer
@@ -69,6 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button type="button" className="side-search" onClick={() => dispatchEvent(new Event('rv:search'))}><Icon name="search" size={18} /><span>Search games</span><kbd>Ctrl K</kbd></button>
           <nav className="side-nav">
             {favs.length > 0 && <div className="side-group"><p className="side-title">Favourites</p>{favs.map(favLink)}</div>}
+            {me && <FriendsList />}
             <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
             <div className="side-group">{link('/race', 'Ladder race', 'race')}{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
           </nav>
@@ -135,6 +139,7 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
         </div>
       )}
       {rewards && <Rewards onClose={() => setRewards(false)} tab={rewards} />}
+      <Tilt />
       <LevelUp wagered={me?.wagered} name={me?.name} onRewards={() => setRewards('level')} />
       <span className="grow" />
       {me && <Notifications />}
@@ -199,6 +204,7 @@ function AccountMenu({ flash }: { flash: (t: string) => void }) {
           <Link href="/profile">Stats and level</Link>
           <Link href="/history">My bets</Link>
           <Link href="/fairness">Seeds and fairness</Link>
+          {me!.admin && <Link href="/admin">Admin: chat moderation</Link>}
           <Link href="/responsible">Take a break</Link>
           <button type="button" onClick={logout}>Sign out</button>
         </div>

@@ -7,7 +7,7 @@ export const POST = route(async (req, u) => { rateLimit(u!.id, 3, 10_000); retur
 
 export const GET = route((req, u) => {
   const q = new URL(req.url).searchParams;
-  if (q.has('name')) return publicProfile(q.get('name'));
+  if (q.has('name')) return publicProfile(q.get('name'), u?.id);
   if (!u) throw new UserError('Sign in first');
   return q.has('recent') ? { recent: recentGames(u.id) } : playerStats(u.id);
 }, false);

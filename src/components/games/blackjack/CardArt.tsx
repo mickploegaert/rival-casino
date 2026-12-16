@@ -1,4 +1,4 @@
-// RIVAL playing cards: clean, standard look (big index top left, large suit bottom right), drawn in code so they stay crisp.
+// RIVAL playing cards: a full deck (pips, indexes in both corners, court cards with Blender emblems), drawn in code so they stay crisp.
 // Back: midnight blue with the RIVAL emblem (public/brand/rival-emblem.png). Suits differ by shape and colour.
 import type { CSSProperties } from 'react';
 
@@ -17,15 +17,57 @@ function Suit({ s, x, y, size }: { s: number; x: number; y: number; size: number
   return <g transform={t} fill={fill}><circle cx="50" cy="27" r="20" /><circle cx="26" cy="58" r="20" /><circle cx="74" cy="58" r="20" /><path d="M44 52c0 20-5 32-13 42h38c-8-10-13-22-13-42Z" /></g>;
 }
 
+// Pip spots on the 250×350 face: three columns, four rows (plus the in-between rows for 7, 8, 10). Lower pips are drawn upside down.
+const C = [80, 125, 170], R = [80, 141, 209, 270], MID = 175;
+const PIPS: Record<string, [number, number][]> = {
+  '2': [[1, R[0]], [1, R[3]]], '3': [[1, R[0]], [1, MID], [1, R[3]]],
+  '4': [[0, R[0]], [2, R[0]], [0, R[3]], [2, R[3]]], '5': [[0, R[0]], [2, R[0]], [1, MID], [0, R[3]], [2, R[3]]],
+  '6': [[0, R[0]], [2, R[0]], [0, MID], [2, MID], [0, R[3]], [2, R[3]]],
+  '7': [[0, R[0]], [2, R[0]], [1, 128], [0, MID], [2, MID], [0, R[3]], [2, R[3]]],
+  '8': [[0, R[0]], [2, R[0]], [1, 128], [0, MID], [2, MID], [1, 222], [0, R[3]], [2, R[3]]],
+  '9': [[0, R[0]], [2, R[0]], [0, R[1]], [2, R[1]], [1, MID], [0, R[2]], [2, R[2]], [0, R[3]], [2, R[3]]],
+  '10': [[0, R[0]], [2, R[0]], [1, 111], [0, R[1]], [2, R[1]], [0, R[2]], [2, R[2]], [1, 239], [0, R[3]], [2, R[3]]],
+};
+const COURT: Record<string, string> = { J: 'swords', Q: 'tiara', K: 'crown' };
+
+function Index({ rank, s }: { rank: string; s: number }) {
+  return (
+    <g>
+      <text x="31" y="54" textAnchor="middle" fontFamily="Space Grotesk, Inter, system-ui, sans-serif" fontWeight="700" fontSize="42" letterSpacing={rank === '10' ? -5 : 0} fill={SUIT_COLORS[s]}>{rank}</text>
+      <Suit s={s} x={31} y={78} size={24} />
+    </g>
+  );
+}
+
 export function CardFace({ c }: { c: number }) {
   const r = c % 13, s = Math.floor(c / 13) % 4, rank = RANKS[r];
   const full = rank === 'A' ? 'Ace' : rank === 'J' ? 'Jack' : rank === 'Q' ? 'Queen' : rank === 'K' ? 'King' : rank;
+  const court = COURT[rank];
   return (
     <svg viewBox="0 0 250 350" className="card-svg" role="img" aria-label={`${full} of ${SUIT_NAMES[s]}`}>
-      <rect width="250" height="350" fill="#fff" />
-      <text x="26" y="72" fontFamily="Space Grotesk, Inter, system-ui, sans-serif" fontWeight="700" fontSize="68" letterSpacing={rank === '10' ? -6 : 0} fill={SUIT_COLORS[s]}>{rank}</text>
-      <Suit s={s} x={52} y={106} size={44} />
-      <Suit s={s} x={186} y={274} size={104} />
+      <defs>
+        <linearGradient id="cf-paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#efedf6" /></linearGradient>
+        <linearGradient id="cf-court" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b2a86" /><stop offset="1" stopColor="#1a1240" /></linearGradient>
+      </defs>
+      <rect width="250" height="350" fill="url(#cf-paper)" />
+      <Index rank={rank} s={s} />
+      <g transform="rotate(180 125 175)"><Index rank={rank} s={s} /></g>
+      {court ? (
+        <g>
+          <rect x="58" y="44" width="134" height="262" rx="6" fill="url(#cf-court)" stroke="#d6a640" strokeWidth="3" />
+          <rect x="65" y="51" width="120" height="248" rx="3" fill="none" stroke="#d6a640" strokeOpacity=".45" strokeWidth="1.5" />
+          <image href={`/games/3d/emblem-${court}.webp`} x="69" y="110" width="112" height="112" />
+          <Suit s={s} x={125} y={258} size={30} />
+          <text x="125" y="88" textAnchor="middle" fontFamily="var(--rv-brand), Space Grotesk, sans-serif" fontSize="30" fill="#f2d48a">{rank}</text>
+        </g>
+      ) : rank === 'A' ? (
+        <g>
+          <Suit s={s} x={125} y={168} size={118} />
+          <text x="125" y="262" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="13" letterSpacing="5" fill={SUIT_COLORS[s]} opacity=".55">RIVAL</text>
+        </g>
+      ) : PIPS[rank].map(([col, y], i) => (
+        <g key={i} transform={y > MID ? `rotate(180 ${C[col]} ${y})` : undefined}><Suit s={s} x={C[col]} y={y} size={40} /></g>
+      ))}
     </svg>
   );
 }

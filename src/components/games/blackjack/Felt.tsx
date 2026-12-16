@@ -35,7 +35,10 @@ export function Felt() {
       {/* rail: dark padded edge with a highlight along its top */}
       <path d={RAIL} fill="url(#bj-rail)" />
       <path d={RAIL} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="2" />
-      <path d="M46 0 L954 0 L954 390 A454 454 0 0 1 500 844 A454 454 0 0 1 46 390 Z" fill="none" stroke="rgba(255,255,255,.05)" strokeWidth="1.5" />
+      {/* stitching along the padded leather rail, and a thin brass trim where it meets the cloth */}
+      <path d="M46 0 L954 0 L954 390 A454 454 0 0 1 500 844 A454 454 0 0 1 46 390 Z" fill="none" stroke="rgba(0,0,0,.45)" strokeWidth="2.5" strokeDasharray="8 6" transform="translate(0 1)" />
+      <path d="M46 0 L954 0 L954 390 A454 454 0 0 1 500 844 A454 454 0 0 1 46 390 Z" fill="none" stroke="rgba(214,196,255,.22)" strokeWidth="1.6" strokeDasharray="8 6" />
+      <path d="M59 0 L941 0 L941 390 A441 441 0 0 1 500 831 A441 441 0 0 1 59 390 Z" fill="none" stroke="#b98a3a" strokeOpacity=".55" strokeWidth="2" />
       <path d={FELT} fill="url(#bj-cloth)" />
       <g clipPath="url(#bj-clip)">
         <rect width="1000" height="860" fill="url(#bj-weave)" />

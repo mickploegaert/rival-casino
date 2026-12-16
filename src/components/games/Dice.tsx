@@ -52,6 +52,8 @@ export default function Dice() {
       <div className="stage">
         <Recent items={recent} />
         <div className="dice">
+          {/* a die rendered in Blender tumbling over 12 frames, once per roll */}
+          <span key={res?.nonce ?? 'idle'} className={`dice-die ${res && !settled ? 'rolling' : ''}`} aria-hidden="true" />
           <div className={`dice-num ${res && settled ? (res.win ? 'win-text' : 'lose-text') : ''}`}>{res ? res.roll.toFixed(2) : '50.00'}</div>
           <div>
             <div className="track">

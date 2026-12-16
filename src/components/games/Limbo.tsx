@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Rocket } from './crash/Rocket';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err, Recent, useInstant } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -63,9 +64,10 @@ export default function Limbo() {
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>
-      <div className="stage">
+      <div className={`stage limbo-stage ${res && settled ? (res.win ? 'won' : 'fell') : ''}`} style={{ '--lift': Math.min(1, Math.log(Math.max(1, shown)) / Math.log(100)) } as React.CSSProperties}>
         <Recent items={recent} />
-        <div style={{ textAlign: 'center' }}>
+        <div className="limbo-sky" aria-hidden="true"><span className="limbo-rocket"><Rocket /></span></div>
+        <div style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
           <div className={`giant ${res && settled ? (res.win ? 'win-text' : 'lose-text') : ''}`}>{x(shown)}</div>
           <p className="result-note mut">{res && settled ? (res.win ? `Cleared ${x(t)}` : `Fell short of ${x(t)}`) : `Target ${x(t)}`}</p>
         </div>

@@ -57,7 +57,7 @@ export default function Mines() {
       const r = await b.send<Res>({ game: 'mines', action: 'reveal', tile });
       if (!r) return null;
       opened.push(tile);
-      if (!r.done || r.payout) sfx.gem();
+      if (!r.done || r.payout) sfx.gem(opened.length);
       apply(r, [...opened], count);
       last = r;
       if (r.done) break;
@@ -71,7 +71,7 @@ export default function Mines() {
     if (!round) return;
     const r = await b.send<Res>({ game: 'mines', action: 'reveal', tile });
     if (!r) return;
-    if (!r.done || r.payout) sfx.gem();
+    if (!r.done || r.payout) sfx.gem(round.revealed.length + 1);
     apply(r, [...round.revealed, tile], round.count);
   }
   async function cashout() {
@@ -112,7 +112,7 @@ export default function Mines() {
         <Proof nonce={nonce} />
       </div>
       <div className="stage mines-stage">
-        <div className={`mines-grid ${end?.hit !== undefined ? 'shake' : ''}`}>
+        <div className={`mines-grid ${end?.hit !== undefined ? 'shake' : ''}`} style={{ '--streak': Math.min(shownRevealed.length, 12) } as React.CSSProperties}>
           {Array.from({ length: 25 }, (_, i) => {
             const gem = shownRevealed.includes(i) && i !== end?.hit;
             const mine = !!end?.mines.includes(i);
@@ -124,7 +124,7 @@ export default function Mines() {
                 aria-label={`Tile ${i + 1}${gem ? ', gem' : mine ? ', mine' : auto && sel.includes(i) ? ', picked for auto' : ''}`} aria-pressed={auto ? sel.includes(i) : undefined}
                 disabled={auto ? a.running || !!round || b.busy : !round || b.busy || gem} onClick={() => auto ? toggle(i) : reveal(i)} style={{ "--i": i } as React.CSSProperties}>
                 <span className="face front" />
-                <span className="face back">{mine ? <Mine /> : open ? <Gem /> : null}</span>
+                <span className="face back">{mine ? <Mine /> : gem ? <i className="gem-spin" /> : open ? <Gem /> : null}{i === end?.hit && <i className="mine-fire" />}</span>
               </button>
             );
           })}

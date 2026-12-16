@@ -19,13 +19,13 @@ export function Rocket({ thrust = 1 }: { thrust?: number }) {
   );
 }
 
-/** The burst where the rocket was when it crashes. */
+/** The burst where the rocket was when it crashes: a volumetric fireball rendered in Blender (10 frames, public/games/3d/boom.webp) plus sparks. */
 export function Boom() {
   return (
     <div className="rk-boom" aria-hidden="true">
       <i className="rk-flash" />
+      <i className="rk-fire" />
       {Array.from({ length: 12 }, (_, k) => <i key={k} className="rk-bit" style={{ '--a': `${k * 30 + (k % 3) * 9}deg`, '--d': `${50 + (k % 4) * 18}px` } as React.CSSProperties} />)}
-      <i className="rk-smoke" />
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function post(userId: number, raw: unknown, replyTo: unknown, now = Date.
   const reply = Number.isInteger(replyTo) ? (replyTo as number) : null;
   return tx(() => {
     const muted = (db.prepare('SELECT muted_until FROM users WHERE id = ?').get(userId) as { muted_until: number }).muted_until;
-    if (muted > now) throw new UserError(`Muted for begging: ${Math.ceil((muted - now) / 60_000)} more minutes`);
+    if (muted > now) throw new UserError(`Muted: ${Math.ceil((muted - now) / 60_000)} more minutes`);
     if (isBegging(text)) {
       db.prepare('UPDATE users SET muted_until = ? WHERE id = ?').run(now + BEG_MUTE_MS, userId);
       return { muted: BEG_MUTE_MS, id: 0 };

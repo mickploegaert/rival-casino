@@ -125,7 +125,13 @@ export default function Crash() {
       </div>
       <div className="crash-wrap">
         <div className={`stage crash ${snap?.phase ?? ''}`} ref={stage}>
-          <div className="history-pills">{snap?.history.map(h => <span key={h.id} className={h.point >= 2 ? 'hi' : ''}>{x(h.point)}</span>)}</div>
+          <div className="history-pills">{snap?.history.map(h => <span key={h.id} className={h.point >= 10 ? 'mega' : h.point >= 2 ? 'hi' : ''}>{x(h.point)}</span>)}</div>
+          {/* scenery that sinks away as the rocket climbs: 0 on the pad, 1 from 20× up */}
+          <div className="crash-scene" aria-hidden="true" style={{ '--alt': Math.min(1, Math.log(m) / Math.log(20)) } as React.CSSProperties}>
+            <img className="cs-planet" src="/games/3d/planet.webp" alt="" />
+            <img className="cs-moon" src="/games/3d/moon.webp" alt="" />
+            <i className="cs-horizon" />
+          </div>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {snap?.phase !== 'betting' && <>
               <polygon points={`0,100 ${pts.join(' ')} ${pts[40].split(',')[0]},100`} fill={color} opacity=".12" />
@@ -149,7 +155,7 @@ export default function Crash() {
                   <span className="crash-rot" style={{ transform: `rotate(${snap?.phase === 'betting' ? -35 : 0}deg)` }}><Rocket /></span>
                 </span>}
           </div>
-          <div style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
+          <div className="crash-readout">
             {snap?.phase === 'betting'
               ? <><div className="giant" style={{ fontSize: 'clamp(40px,7vw,72px)' }}>{(startsIn / 1000).toFixed(1)}s</div><p className="result-note mut">Bets are open</p></>
               : <><div className={`giant ${crashed ? 'lose-text' : ''}`}>{x(m)}</div><p className="result-note mut">{crashed ? `Crashed at ${x(m)}` : 'Climbing…'}</p></>}
@@ -158,7 +164,8 @@ export default function Crash() {
         </div>
         <div className="players">
           <h3>Players <span className="mut">{snap?.bets.length ?? 0}</span>{!!snap?.bets.length && <span className="players-total"><Btc size={13} />${fmt(snap.bets.reduce((t, p) => t + p.wager, 0))}</span>}</h3>
-          {!snap?.bets.length && <p className="mut small">No bets yet this round.</p>}
+          {!snap?.bets.length && <div className="players-empty"><p className="mut small">Nobody is in this round yet.</p>
+            {snap?.phase === 'betting' && !mine && <button type="button" className="rv-btn ghost" onClick={place}>Be the first to bet</button>}</div>}
           {snap?.bets.map(p => (
             <div key={p.name} className={`player ${p.cashedAt ? 'won' : crashed ? 'lost' : ''}`}>
               <span className="crash-name">{p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<LevelBadge level={levelOf(p.lvl).level} color={levelOf(p.lvl).color} /><span>{p.name}</span></span>

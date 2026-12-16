@@ -9,6 +9,7 @@ import { Felt } from './blackjack/Felt';
 
 import { Icon, Btc } from '../icons';
 import { RTP, PAIR_UP, TRIO } from '@/games/blackjack';
+import { hint } from '@/games/strategy';
 
 type Hand = { cards: number[]; bet: number; total: number; soft: boolean; done: boolean; doubled: boolean; surrendered: boolean };
 type Side = { stake: number; name: string; pays: number } | null;
@@ -122,6 +123,7 @@ export default function Blackjack() {
   const [trio, setTrio] = useState('1.00');
   const [fast, setFast] = useState(false);
   const [say, setSay] = useState('');
+  const [tip, setTip] = useState('');
   const [round, setRound] = useState(0); // new key per round, so every round deals fresh cards
   const prev = useRef<Res | null>(null);
   // What the player may see: totals, results and the win card trail the cards until they have landed.
@@ -169,11 +171,24 @@ export default function Blackjack() {
     const h = r.hands[r.active];
     setTimeout(() => setSay(`Your hand: ${h.cards.map(label).join(' ')}, ${h.total}. Dealer ${r.over ? `has ${r.dealer.map(label).join(' ')}, ${r.dealerTotal}` : `shows ${label(r.dealer[0])}`}.${r.insurance === 'offer' ? ' Insurance is on offer.' : ''}`), wait);
   }
-  const deal = () => {
+  /** Last round's cards sweep into the discard tray, then the new round deals. */
+  async function sweep() {
+    const tray = document.querySelector('.bj-discard')?.getBoundingClientRect();
+    const cards = [...document.querySelectorAll<HTMLElement>('.bj-table .bjc')];
+    if (!tray || !cards.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    sfx.deal();
+    await Promise.all(cards.map((el, k) => {
+      const r = el.getBoundingClientRect();
+      return el.animate([{ translate: '0 0', rotate: '0deg', opacity: 1 }, { translate: `${tray.left + tray.width / 2 - (r.left + r.width / 2)}px ${tray.top + tray.height / 2 - (r.top + r.height / 2)}px`, rotate: `${-20 + k * 7}deg`, scale: '.55', opacity: .2 }],
+        { duration: fast ? 220 : 380, delay: k * 25, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' }).finished.catch(() => {});
+    }));
+  }
+  const deal = async (units = b.units) => {
     sfx.chip();
-    send({ action: 'start', wager: b.units, ...(sides ? { pair: toUnits(pair) || 0, trio: toUnits(trio) || 0 } : {}) });
+    await sweep();
+    send({ action: 'start', wager: units, ...(sides ? { pair: toUnits(pair) || 0, trio: toUnits(trio) || 0 } : {}) });
   };
-  const act = (action: string) => { sfx.click(); send({ action }); };
+  const act = (action: string) => { sfx.click(); setTip(''); send({ action }); };
 
   const s = shown && shown.round === round ? shown.r : null; // the revealed state of this round
   const ready = !v || s === v;
@@ -215,7 +230,8 @@ export default function Blackjack() {
           <SideInput id="trio" name="21+3" value={trio} set={setTrio} disabled={playing}
             table={[['Flush', TRIO.flush - 1], ['Straight', TRIO.straight - 1], ['Three of a kind', TRIO.trips - 1], ['Straight flush', TRIO.straightFlush - 1], ['Suited trips', TRIO.suitedTrips - 1]]} rtp={RTP.trio} />
         </div>}
-        {!playing && <button className="rv-btn big-btn" onClick={deal} disabled={b.busy || !ready}>Place bet</button>}
+        {!playing && <button className="rv-btn big-btn" onClick={() => deal()} disabled={b.busy || !ready}>{v?.over ? `Rebet & deal · $${fmt(b.units)}` : 'Place bet'}</button>}
+        {!playing && v?.over && <button className="rv-btn ghost" onClick={() => { b.setWager(fmt(b.units * 2).replace(/,/g, '')); deal(b.units * 2); }} disabled={b.busy || !ready}>Double bet & deal · ${fmt(b.units * 2)}</button>}
         <ProfitField wager={staked} multiplier={s?.done && s.multiplier !== undefined ? s.multiplier : 1} />
         <Err text={b.err} />
         <Proof nonce={nonce} />
@@ -225,16 +241,19 @@ export default function Blackjack() {
         <p className="sr-only" aria-live="polite">{say}</p>
         <div className="bj-table">
           <Felt />
-          <div className="bj-shoe" aria-hidden="true"><div className="bj-deck"><CardBack /><CardBack /><CardBack /></div></div>
+          <div className="bj-shoe" aria-hidden="true"><img src="/games/3d/shoe.webp" alt="" /><div className="bj-deck" /></div>
+          <div className="bj-discard" aria-hidden="true"><CardBack /><CardBack /></div>
           {natural && <div key={`bj${round}`} className="bj-natural" aria-hidden="true"><b>Blackjack!</b></div>}
 
           <div className="bj-dealer">
+            {/* the house: the Rival bot grins when you lose and sulks when you win */}
+            <img className="bj-dealer-bot" alt="" src={s?.done ? ((s.payout ?? 0) > staked ? '/games/3d/bot-sad.webp' : (s.payout ?? 0) < staked ? '/games/3d/bot-happy.webp' : '/games/3d/bot.webp') : '/games/3d/bot.webp'} />
             <div className="bj-hand-row">
               <div className="bj-cards">
                 {/* one list, so the hole card stays the same element and turns over where it lies */}
                 {v && (v.over ? v.dealer : [v.dealer[0], undefined]).map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} flipAt={i === 1 ? holeAt.current : 0} />)}
               </div>
-              {s && <span key={round} className="bj-total">{s.dealerTotal}</span>}
+              {s && <span key={round} className={`bj-total ${s.dealerTotal > 21 ? 'bust' : s.dealerTotal === 21 ? 'is21' : ''}`}>{s.dealerTotal}</span>}
             </div>
             {s?.insurance === 'taken' && <span className="bj-chip-note">Insured ${fmt(s.insured)}</span>}
           </div>
@@ -251,10 +270,12 @@ export default function Blackjack() {
                     <div className="bj-cards">
                       {h?.cards.map((c, i) => <Card key={`${round}-${c}-${h.cards.indexOf(c) === i ? '' : i}`} c={c} hand={hi} i={i} delay={order('p', i, hi)} sideways={h.doubled && i === 2} takeFrom={takeFrom} />)}
                     </div>
-                    {sh && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{sh.soft && sh.total < 21 ? `${sh.total - 10}/${sh.total}` : sh.total}</span>}
+                    {sh && <span key={round} className={`bj-total ${o ? o[1] : ''} ${o?.[0] === 'Blackjack' ? 'bj' : sh.total > 21 ? 'bust' : sh.total === 21 ? 'is21' : ''}`}>{o?.[0] === 'Blackjack' ? 'BJ' : sh.soft && sh.total < 21 ? `Soft ${sh.total}` : sh.total}</span>}
                   </div>
+                  <span className="bj-ring" aria-hidden="true" />
+                  {hi === 0 && single && <span className="bj-side-rings" aria-hidden="true"><i className={v?.side.pair ? 'on' : ''}>PP</i><i className={v?.side.trio ? 'on' : ''}>21+3</i></span>}
                   <span className="bj-bet"><small>Bet</small><Btc size={16} /><span>${fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span></span>
-                  {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · $${fmt(paid)}` : ''}</span>}
+                  {o && <span className={`bj-ribbon ${o[1]} ${o[0] === 'Blackjack' ? 'gold' : ''}`}><b>{o[0]}</b>{paid > 0 && <small>${fmt(paid)}</small>}</span>}
                 </div>
               );
             })}
@@ -262,13 +283,16 @@ export default function Blackjack() {
           {s && (s.side.pair || s.side.trio) && (
             <div className="bj-sides">
               {(['pair', 'trio'] as const).map(k => { const sb = s.side[k]; return sb && (
-                <span key={k} className={`bj-pill ${sb.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {sb.pays ? `${sb.name} · $${fmt(sb.stake * sb.pays)}` : 'no win'}</span>
+                sb.pays
+                  ? <span key={k} className="bj-sidepop"><small>{k === 'pair' ? 'Perfect Pairs' : '21+3'}</small><b>{sb.name}!</b><em>{sb.pays}× · ${fmt(sb.stake * sb.pays)}</em></span>
+                  : <span key={k} className="bj-pill lose">{k === 'pair' ? 'Perfect Pairs' : '21+3'}: no win</span>
               ); })}
             </div>
           )}
         </div>
 
         <div className="bj-toolbar">
+          {turn && v && <button type="button" className="bj-tool" onClick={() => setTip(hint(v.hands[v.active].cards, v.dealer[0], { split: can.split, double: can.double, surrender: can.surrender }))}><Icon name="fair" size={15} />{tip ? `Basic strategy: ${tip}` : 'Hint'}</button>}
           <span className="bj-rtp">RTP {RTP.main}%</span>
         <label className="bj-tool" title="Fast mode"><input type="checkbox" checked={fast} onChange={e => { setFast(e.target.checked); try { localStorage.setItem('rival-bj-fast', e.target.checked ? '1' : '0'); } catch {} }} /> <span>Fast</span></label>
         </div>

@@ -7,6 +7,7 @@ const levelColor = (l: number) => [...TIERS].reverse().find(t => l >= t.from)!.c
 import { gameBySlug } from '@/lib/games';
 import { sfx } from '@/lib/sound';
 import { useWallet } from './Wallet';
+import { FriendActions } from './Friends';
 import { Icon, Btc } from './icons';
 import { LevelBadge } from './Level';
 
@@ -161,7 +162,7 @@ export function RakebackMenu({ onClose }: { onClose: () => void }) {
   );
 }
 
-type P = { name: string; levelUnits: number; avatar: string | null; joined: number; bets: number; wagered: number; wins: number; best: { game: string; payout: number; multiplier: number } | null; favourite: { game: string; n: number } | null };
+type P = { name: string; following: boolean; self: boolean; levelUnits: number; avatar: string | null; joined: number; bets: number; wagered: number; wins: number; best: { game: string; payout: number; multiplier: number } | null; favourite: { game: string; n: number } | null };
 
 /** Opens the player card for a name from anywhere: chat, leaderboards, bet tables. */
 export const showProfile = (name: string) => window.dispatchEvent(new CustomEvent('rv:profile', { detail: name }));
@@ -198,6 +199,7 @@ export function ProfileCard() {
             <div><small>Bets</small><b>{p.bets.toLocaleString('en-US')}</b><span className="mut small">{p.wins.toLocaleString('en-US')} won</span></div>
             <div><small>Wagered</small><b>${fmt(p.wagered)}</b></div>
           </div>
+          {!p.self && <FriendActions key={p.name} name={p.name} following={p.following} />}
         </>)}
       </div>
     </div>

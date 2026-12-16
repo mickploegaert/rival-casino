@@ -15,7 +15,8 @@ export function Notifications() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
-    const load = () => Promise.all([api<Rw>('/api/rewards'), api<Ms>('/api/missions')]).then(([r, m]) => setList([
+    const load = () => Promise.all([api<Rw>('/api/rewards'), api<Ms>('/api/missions'), api<{ invites: { id: number; wager: number; name: string }[] }>('/api/friends').catch(() => ({ invites: [] }))]).then(([r, m, f]) => setList([
+      ...f.invites.map(i => ({ key: `duel${i.id}`, text: `${i.name} challenged you`, sub: `$${fmt(i.wager)} duel · tap to accept`, img: '/games/duel.webp', go: '/games/duel' })),
       ...(r.chestReady ? [{ key: 'chest', text: 'Your daily chest is ready', sub: 'Spin it for free', img: '/games/3d/chest-gold.webp', go: rewards('chest') }] : []),
       ...(r.weekly.in === 0 ? [{ key: 'weekly', text: 'Weekly chest unlocked', sub: '7 days in a row: up to $250,000', img: '/games/3d/chest-gold-open.webp', go: rewards('weekly') }] : []),
       ...(r.levelReward > 0 ? [{ key: 'level', text: `Level reward: $${fmt(r.levelReward)}`, sub: `For reaching level ${r.level}`, img: '/brand/badge-gold.webp', go: rewards('level') }] : []),

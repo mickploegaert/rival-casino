@@ -112,6 +112,12 @@ CREATE TABLE IF NOT EXISTS chat (
   hidden INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS follows (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  target_id INTEGER NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, target_id)
+);
 CREATE TABLE IF NOT EXISTS chat_reports (
   message_id INTEGER NOT NULL REFERENCES chat(id),
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -138,7 +144,8 @@ const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'weekly_day', 'INTEGER NOT NULL DEFAULT 0'], // day number of the last weekly chest
   ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
   ['chat', 'meta', 'TEXT'],
-  ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'], // 0 = no profile picture; else its version, for cache busting
+  ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'],
+  ['duels', 'invite_id', 'INTEGER'], // a private challenge: only this player may accept // 0 = no profile picture; else its version, for cache busting
 ];
 // Fills a newly added column from existing data, once.
 const BACKFILL: Record<string, string> = {

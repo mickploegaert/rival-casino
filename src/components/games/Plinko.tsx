@@ -92,6 +92,16 @@ export default function Plinko() {
   }
 
   const inFlight = balls.current.length > 0;
+  // Pegs the balls just struck (row-col keys), lit for a moment: waypoint k sits on the peg of row k-1.
+  const hit = new Set<string>();
+  for (const ball of balls.current) {
+    const p = (now - ball.t0) / HOP;
+    let rights = 0;
+    for (let k = 1; k <= ball.res.path.length; k++) {
+      if (p >= k - 1 && p - (k - 1) < 0.45) hit.add(`${k - 1}-${rights + 1}`);
+      rights += ball.res.path[k - 1];
+    }
+  }
   return (
     <div className="game">
       <div className="controls">
@@ -119,16 +129,17 @@ export default function Plinko() {
         <Proof nonce={last?.nonce} />
       </div>
       <div className="stage plinko">
+        <div className="pl-board">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Plinko board, ${rows} rows, ${risk} risk`}>
           <defs><radialGradient id="pl-glow"><stop offset="0" stopColor="#d9c8ff" stopOpacity=".55" /><stop offset="1" stopColor="#9565ff" stopOpacity="0" /></radialGradient></defs>
           {Array.from({ length: rows }, (_, i) => Array.from({ length: i + 3 }, (_, j) => (
-            <circle key={`${i}-${j}`} cx={W / 2 + (j - (i + 2) / 2) * S} cy={TOP + i * S} r={Math.max(2.2, S * 0.1)} fill="#C4AEFF" opacity=".75" />
+            <circle key={`${i}-${j}`} className={hit.has(`${i}-${j}`) ? 'pl-peg hit' : 'pl-peg'} cx={W / 2 + (j - (i + 2) / 2) * S} cy={TOP + i * S} r={Math.max(2.2, S * 0.1)} />
           )))}
           {table.map((m, k) => {
             const cx = W / 2 + (k - rows / 2) * S;
             const fill = bucketColor(Math.abs(k - rows / 2) / (rows / 2)); // red at the edges to yellow in the middle, as on Duel and Stake
             return (
-              <g key={`${rows}${risk}${k}`} style={{ transition: 'transform .2s', transform: lit === k ? 'translateY(3px)' : undefined }}>
+              <g key={`${rows}${risk}${k}-${lit === k ? last?.nonce : ''}`} className={lit === k ? 'pl-bucket hit' : 'pl-bucket'}>
                 <rect x={cx - S * 0.46} y={TOP + rows * S - 4} width={S * 0.92} height={24} rx="5" fill={fill} />
                 <text x={cx} y={TOP + rows * S + 12} textAnchor="middle" fontSize={rows > 12 ? 7 : 9} fontWeight="700" fill="#1a0b0b" fontFamily="Space Grotesk, sans-serif">{m}×</text>
               </g>
@@ -146,6 +157,13 @@ export default function Plinko() {
             );
           })}
         </svg>
+        {/* coins burst out of a bucket that paid 10× or more */}
+        {last && last.multiplier >= 10 && lit === last.bucket && (
+          <div key={last.nonce} className="pl-coins" aria-hidden="true" style={{ left: `${((W / 2 + (last.bucket - rows / 2) * S) / W) * 100}%`, top: `${((TOP + rows * S) / H) * 100}%` }}>
+            {Array.from({ length: 14 }, (_, k) => <i key={k} style={{ '--a': `${-160 + k * 10 + (k % 3) * 4}deg`, '--d': `${60 + (k % 4) * 22}px`, '--t': `${0.7 + (k % 3) * 0.12}s` } as React.CSSProperties} />)}
+          </div>
+        )}
+        </div>
       </div>
     </div>
   );

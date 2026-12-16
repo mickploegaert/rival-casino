@@ -78,7 +78,8 @@ export const sfx = {
   click: () => tone(520, 0.05, 'triangle', 0.04),
   tick: () => tone(1400, 0.025, 'square', 0.015),
   peg: () => tone(900 + Math.random() * 500, 0.03, 'triangle', 0.025),
-  gem: () => { tone(880, 0.07, 'sine', 0.05); tone(1320, 0.1, 'sine', 0.04, 0.05); },
+  /** Mines: each gem in a row rings a little higher. */
+  gem: (streak = 0) => { const k = 2 ** (Math.min(streak, 14) / 12); tone(880 * k, 0.07, 'sine', 0.05); tone(1320 * k, 0.1, 'sine', 0.04, 0.05); },
   win: () => { tone(660, 0.1, 'triangle', 0.06); tone(990, 0.18, 'triangle', 0.06, 0.09); },
   lose: () => tone(130, 0.3, 'sawtooth', 0.04),
   card: () => { tone(2600, 0.025, 'triangle', 0.018); tone(1700, 0.04, 'triangle', 0.012, 0.015); },

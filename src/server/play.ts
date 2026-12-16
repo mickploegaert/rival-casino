@@ -307,12 +307,13 @@ export function bullFeed(now = Date.now()) {
 }
 
 /** Public player card for chat and leaderboards: level, best win and favourite game. Nothing private. */
-export function publicProfile(name: unknown) {
+export function publicProfile(name: unknown, viewerId?: number) {
   const u = db.prepare('SELECT id, name, wagered + xp AS lvl, avatar_at, created_at FROM users WHERE name = ?').get(String(name ?? '').slice(0, 32)) as
     { id: number; name: string; lvl: number; avatar_at: number; created_at: number } | undefined;
   if (!u) throw new UserError('No player with that name');
   const t = db.prepare('SELECT COUNT(*) AS bets, COALESCE(SUM(wager), 0) AS wagered, COALESCE(SUM(payout > wager), 0) AS wins FROM bets WHERE user_id = ?').get(u.id) as { bets: number; wagered: number; wins: number };
   const best = db.prepare('SELECT game, payout, multiplier FROM bets WHERE user_id = ? AND payout > wager ORDER BY payout - wager DESC LIMIT 1').get(u.id) as { game: string; payout: number; multiplier: number } | undefined;
   const fav = db.prepare('SELECT game, COUNT(*) AS n FROM bets WHERE user_id = ? GROUP BY game ORDER BY n DESC LIMIT 1').get(u.id) as { game: string; n: number } | undefined;
-  return { name: u.name, levelUnits: u.lvl, avatar: u.avatar_at ? `/api/avatar/${u.id}?v=${u.avatar_at}` : null, joined: u.created_at, ...t, best: best ?? null, favourite: fav ?? null };
+  const following = viewerId ? !!db.prepare('SELECT 1 FROM follows WHERE user_id = ? AND target_id = ?').get(viewerId, u.id) : false;
+  return { name: u.name, levelUnits: u.lvl, avatar: u.avatar_at ? `/api/avatar/${u.id}?v=${u.avatar_at}` : null, joined: u.created_at, ...t, best: best ?? null, favourite: fav ?? null, following, self: viewerId === u.id };
 }

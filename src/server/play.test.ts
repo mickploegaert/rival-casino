@@ -339,3 +339,51 @@ test('level-up rewards pay each new level once', async () => {
   assert.equal(r.claimLevel(u.id).amount, r.levelReward(2) + r.levelReward(3) + r.levelReward(4));
   assert.throws(() => r.claimLevel(u.id), /next level/);
 });
+
+test('private duel: only the invited player sees and accepts it', () => {
+  const a = user('inviter'), b = user('invitee'), c = user('outsider');
+  assert.throws(() => duels.createDuel(a.id, { wager: 500, to: 'inviter' }), /yourself/);
+  assert.throws(() => duels.createDuel(a.id, { wager: 500, to: 'nobody-here' }), /No player/);
+  const { id } = duels.createDuel(a.id, { wager: 500, to: 'INVITEE' });
+  const seen = (uid: number) => (duels.listDuels(uid).open as { id: number }[]).some(d => d.id === id);
+  assert.equal(seen(c.id), false);
+  assert.equal(seen(b.id), true);
+  assert.throws(() => duels.acceptDuel(c.id, id), /someone else/);
+  assert.equal(duels.acceptDuel(b.id, id).id, id);
+});
+
+test('friends: follow, list with last game and invites, unfollow', async () => {
+  const fr = await import('./friends.ts');
+  const a = user('follower'), b = user('followed');
+  assert.throws(() => fr.follow(a.id, 'follower'), /yourself/);
+  fr.follow(a.id, 'followed'); fr.follow(a.id, 'followed'); // twice is fine
+  play(b.id, { game: 'dice', wager: 100, target: 50 });
+  duels.createDuel(b.id, { wager: 100, to: 'follower' });
+  const l = fr.friends(a.id);
+  assert.equal(l.friends.length, 1);
+  assert.equal(l.friends[0].game, 'dice');
+  assert.equal(l.friends[0].online, true);
+  assert.equal(l.invites[0].name, 'followed');
+  fr.unfollow(a.id, 'followed');
+  assert.equal(fr.friends(a.id).friends.length, 0);
+});
+
+test('admin: only named admins; hide is reversible; mute blocks chat', async () => {
+  const ad = await import('./admin.ts');
+  const chat = await import('./chat.ts');
+  const boss = user('bossman'), p = user('loudmouth');
+  process.env.RIVAL_ADMINS = 'BossMan, someone';
+  assert.equal(ad.isAdmin(boss), true);
+  assert.equal(ad.isAdmin(p), false);
+  assert.throws(() => ad.assertAdmin(p), /Admins only/);
+  const { id } = chat.post(p.id, 'something rude', null, Date.now() - 60_000) as { id: number };
+  ad.setHidden([id], true);
+  assert.ok(!chat.messages().some(m => m.id === id));
+  ad.setHidden([id], false);
+  assert.ok(chat.messages().some(m => m.id === id));
+  ad.mute('loudmouth', 10);
+  assert.throws(() => chat.post(p.id, 'hello again', null), /Muted/);
+  ad.mute('loudmouth', 0);
+  assert.equal(chat.post(p.id, 'hello again', null).id > 0, true);
+  delete process.env.RIVAL_ADMINS;
+});

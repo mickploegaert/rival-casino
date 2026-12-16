@@ -102,27 +102,36 @@ export default function Towers() {
         <Proof nonce={nonce} />
       </div>
 
-      <div className="stage towers-stage">
-        <div className="tower">
-          {Array.from({ length: LEVELS }, (_, k) => LEVELS - 1 - k).map(level => {
-            const active = !!round && !a.running && level === picks.length;
-            return (
-              <div key={level} className={`floor ${active ? 'active' : ''} ${level < picks.length ? 'cleared' : ''}`} style={{ gridTemplateColumns: `72px repeat(${doors}, minmax(0, 1fr))` }}>
-                <span className="m">{x(mult(level + 1, d))}</span>
-                {Array.from({ length: doors }, (_, col) => {
-                  const picked = picks[level] === col;
-                  const bomb = !!end?.bombs[level]?.includes(col);
-                  const cls = picked && !bomb ? 'gem' : bomb ? (picked ? 'mine boom' : 'mine') : end ? 'dim' : '';
-                  return (
-                    <button key={col} className={`tile ${cls}`} disabled={!active || b.busy} onClick={() => pick(col)}
-                      aria-label={`Floor ${level + 1}, door ${col + 1}${picked && !bomb ? ', safe' : bomb ? ', trap' : ''}`}>
-                      {picked && !bomb ? <Chest /> : bomb ? <Skull /> : end ? <Chest open={false} /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })}
+      <div className="stage towers-stage" style={{ '--h': picks.length / LEVELS } as React.CSSProperties}>
+        <div className="tw-castle" style={{ '--doors': doors } as React.CSSProperties}>
+          <img className="tw-roof" src="/games/3d/roof.webp" alt="" />
+          <div className="tower">
+            {Array.from({ length: LEVELS }, (_, k) => LEVELS - 1 - k).map(level => {
+              const active = !!round && !a.running && level === picks.length;
+              return (
+                <div key={level} className={`floor ${active ? 'active' : ''} ${level < picks.length ? 'cleared' : ''}`}>
+                  <span className="m"><b>{x(mult(level + 1, d))}</b></span>
+                  {Array.from({ length: doors }, (_, col) => {
+                    const picked = picks[level] === col;
+                    const bomb = !!end?.bombs[level]?.includes(col);
+                    const opened = picked || bomb;
+                    const cls = picked && !bomb ? 'gem' : bomb ? (picked ? 'mine boom' : 'mine') : end ? 'dim' : '';
+                    return (
+                      <button key={col} className={`tile door ${opened ? 'opened' : ''} ${cls}`} disabled={!active || b.busy} onClick={() => pick(col)}
+                        aria-label={`Floor ${level + 1}, door ${col + 1}${picked && !bomb ? ', safe' : bomb ? ', trap' : ''}`}>
+                        <i className="shutter" aria-hidden="true" />
+                        {opened && <span className="loot">{bomb ? <Skull /> : <Chest />}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          {/* the Rival bot climbs beside the tower: one floor per safe door, cheers on a cash-out, cries on a trap */}
+          <span className="tw-climber" style={{ '--f': Math.min(picks.length, LEVELS - 1) } as React.CSSProperties}>
+            <img key={`${picks.length}-${end ? (end.payout ? 'w' : 'l') : ''}`} src={end ? (end.payout ? '/games/3d/bot-happy.webp' : '/games/3d/bot-sad.webp') : '/games/3d/bot.webp'} alt="" />
+          </span>
         </div>
       </div>
     </div>
