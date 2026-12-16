@@ -4,7 +4,7 @@ import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err } from '
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
-import { plinkoTable, PLINKO_ROWS, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
+import { plinkoTable, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
 
 const W = 400, TOP = 26, HOP = 120;
 type Res = { path: number[]; bucket: number; multiplier: number; payout: number; balance: number; nonce: number };
@@ -24,6 +24,8 @@ function waypoints(path: number[]): [number, number][] {
   }
   return pts;
 }
+
+const bucketColor = (d: number) => `hsl(${Math.round(48 - 48 * d)} 100% ${Math.round(58 - 6 * d)}%)`;
 
 export default function Plinko() {
   const b = useBet();
@@ -86,15 +88,14 @@ export default function Plinko() {
       <div className="controls">
         <AutoFields a={a} />
         <WagerInput wager={b.wager} setWager={b.setWager} disabled={a.running} />
-        <div className="stats">
-          <div><label htmlFor="pl-risk">Risk</label>
-            <select id="pl-risk" value={risk} disabled={inFlight || a.running} onChange={e => setRisk(e.target.value as Risk)}>
-              {PLINKO_RISKS.map(r => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}
-            </select></div>
-          <div><label htmlFor="pl-rows">Rows</label>
-            <select id="pl-rows" value={rows} disabled={inFlight || a.running} onChange={e => setRows(+e.target.value)}>
-              {PLINKO_ROWS.map(r => <option key={r} value={r}>{r}</option>)}
-            </select></div>
+        <div>
+          <label>Risk</label>
+          <div className="seg">{PLINKO_RISKS.map(r => <button key={r} type="button" className={risk === r ? 'on' : ''} disabled={inFlight || a.running} onClick={() => setRisk(r)}>{r[0].toUpperCase() + r.slice(1)}</button>)}</div>
+        </div>
+        <div>
+          <div className="slider-head"><label htmlFor="pl-rows">Number of rows</label><b className="lev-val">{rows}</b></div>
+          <input id="pl-rows" className="mines-range" type="range" min={8} max={16} step={1} value={rows} disabled={inFlight || a.running} onChange={e => setRows(+e.target.value)}
+            style={{ '--p': `${((rows - 8) / 8) * 100}%` } as React.CSSProperties} />
         </div>
         <BetButton a={a} b={b} busy={b.busy} label="Drop ball" once={drop} />
         <Err text={b.err} />
@@ -108,11 +109,11 @@ export default function Plinko() {
           )))}
           {table.map((m, k) => {
             const cx = W / 2 + (k - rows / 2) * S;
-            const fill = m >= 10 ? '#C4AEFF' : m >= 2 ? '#9565FF' : m >= 1 ? '#6540D9' : '#211D2C';
+            const fill = bucketColor(Math.abs(k - rows / 2) / (rows / 2)); // red at the edges to yellow in the middle, as on Duel and Stake
             return (
               <g key={`${rows}${risk}${k}`} style={{ transition: 'transform .2s', transform: lit === k ? 'translateY(3px)' : undefined }}>
                 <rect x={cx - S * 0.46} y={TOP + rows * S - 4} width={S * 0.92} height={24} rx="5" fill={fill} />
-                <text x={cx} y={TOP + rows * S + 12} textAnchor="middle" fontSize={rows > 12 ? 7 : 9} fontWeight="700" fill={m >= 10 ? '#0B0B10' : '#fff'} fontFamily="Space Grotesk, sans-serif">{m}×</text>
+                <text x={cx} y={TOP + rows * S + 12} textAnchor="middle" fontSize={rows > 12 ? 7 : 9} fontWeight="700" fill="#1a0b0b" fontFamily="Space Grotesk, sans-serif">{m}×</text>
               </g>
             );
           })}

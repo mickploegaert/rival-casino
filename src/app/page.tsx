@@ -1,7 +1,7 @@
 'use client';
 import { Hero, HomeBackground } from '@/components/Hero';
 import { GameCard } from '@/components/GameCard';
-import { SlotRows, SlotSendoff } from '@/components/SlotLobby';
+import { SlotRows } from '@/components/SlotLobby';
 import { useStats } from '@/components/Stats';
 import { ORIGINALS } from '@/lib/games';
 
@@ -18,7 +18,6 @@ export default function Home() {
         </div>
       </section>
       <SlotRows />
-      <SlotSendoff />
     </div>
   );
 }

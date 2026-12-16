@@ -1,4 +1,4 @@
-// Public chat with moderation: signed-in only, word filter, slow mode, reports hide a message.
+// Public chat: signed-in only, slow mode, a mute for begging, reports hide a message.
 import { db, tx, UserError } from './db.ts';
 import { ledger } from './account.ts';
 import { levelOf } from '../lib/levels.ts';
@@ -6,16 +6,13 @@ import { levelOf } from '../lib/levels.ts';
 export const SLOW_MODE_MS = 3000;
 export const MAX_LEN = 200;
 export const REPORTS_TO_HIDE = 3;
-export const ANNOUNCEMENT = 'Welcome to RIVAL. Virtual credits only, be kind, no links. 18+.';
+export const ANNOUNCEMENT = 'Welcome to RIVAL. Virtual credits only, 18+. Begging for tips or rain = 30 minute mute.';
 
-// shortcut: a short fixed list; move to a managed list (and add Dutch/other languages) before opening chat widely.
-const BLOCKED = ['fuck', 'shit', 'cunt', 'bitch', 'nigger', 'nigga', 'faggot', 'retard', 'kanker', 'kut', 'tering', 'hoer'];
-// Each letter may repeat or be swapped for a look-alike, so "niggaaaa" and "f*u*c*k" are caught too.
-const LOOK: Record<string, string> = { a: '[a@4]', e: '[e3]', i: '[i1!l]', o: '[o0]', s: '[s$5]', g: '[g9]', t: '[t7]' };
-const WORDS = new RegExp(`\\b(${BLOCKED.map(w => [...w].map(c => `${LOOK[c] ?? c}+`).join('[\\W_]*')).join('|')})\\w*`, 'gi');
-const LINKS = /\b(https?:\/\/|www\.)\S+|\b\S+\.(com|net|org|io|gg|nl|xyz)\b/gi;
-
-export const clean = (t: string) => t.replace(WORDS, m => '*'.repeat(m.length)).replace(LINKS, '[link removed]');
+// No word filter, as on Duel: people say what they want. Begging for tips or rain is the one thing that gets a mute.
+export const BEG_MUTE_MS = 30 * 60_000;
+// shortcut: an English/Dutch phrase list; a determined beggar can reword, then reports still hide the message.
+const BEGGING = /\b(tip|tips|tipp?\s*me|rain|spare|send|give|gimme|drop|borrow|lend|loan|geef|stuur)\b[^.?!]{0,30}\b(me|pls|plz|please|alsjeblieft|aub|some|credits?|money|coins?|bucks?|\$)\b|\b(can|could|pls|plz|please|kan|mag)\b[^.?!]{0,20}\b(get|have|krijgen|hebben)\b[^.?!]{0,20}\b(tip|credits?|money|coins?|geld|some)\b|\b(i'?m|im|ben)\s+(broke|blut)\b[^.?!]{0,30}\b(help|tip|pls|plz|please)\b|\bbeg(ging)?\b/i;
+export const isBegging = (t: string) => BEGGING.test(t);
 
 type Row = { id: number; uid: number; avatar_at: number; name: string; text: string; kind: string; meta: string | null; wagered: number; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
 export type Msg = Omit<Row, 'meta' | 'wagered' | 'uid' | 'avatar_at'> & { meta: Record<string, unknown> | null; level: number; color: string; avatar: string | null };
@@ -25,7 +22,7 @@ export function messages(after = 0): Msg[] {
     FROM chat c JOIN users u ON u.id = c.user_id
     LEFT JOIN chat r ON r.id = c.reply_to AND r.hidden = 0 LEFT JOIN users ru ON ru.id = r.user_id
     WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];
-  return rows.reverse().map(({ meta, wagered, uid, avatar_at, ...m }) => { const l = levelOf(wagered); return { ...m, text: clean(m.text), reply_text: m.reply_text && clean(m.reply_text), meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color, avatar: avatar_at ? `/api/avatar/${uid}?v=${avatar_at}` : null }; }); // re-filter: the word list grows
+  return rows.reverse().map(({ meta, wagered, uid, avatar_at, ...m }) => { const l = levelOf(wagered); return { ...m,  meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color, avatar: avatar_at ? `/api/avatar/${uid}?v=${avatar_at}` : null }; });
 }
 
 // Big wins go into the chat feed as ticker lines.
@@ -80,11 +77,17 @@ export function hiddenSince(ids: number[]) {
 }
 
 export function post(userId: number, raw: unknown, replyTo: unknown, now = Date.now()) {
-  const text = clean(String(raw ?? '').replace(/\s+/g, ' ').trim());
+  const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
   if (!text) throw new UserError('Type a message first');
   if (text.length > MAX_LEN) throw new UserError(`Keep it under ${MAX_LEN} characters`);
   const reply = Number.isInteger(replyTo) ? (replyTo as number) : null;
   return tx(() => {
+    const muted = (db.prepare('SELECT muted_until FROM users WHERE id = ?').get(userId) as { muted_until: number }).muted_until;
+    if (muted > now) throw new UserError(`Muted for begging: ${Math.ceil((muted - now) / 60_000)} more minutes`);
+    if (isBegging(text)) {
+      db.prepare('UPDATE users SET muted_until = ? WHERE id = ?').run(now + BEG_MUTE_MS, userId);
+      return { muted: BEG_MUTE_MS, id: 0 };
+    }
     const last = db.prepare("SELECT MAX(created_at) AS t FROM chat WHERE user_id = ? AND kind = 'msg'").get(userId) as { t: number | null };
     if (last.t && now - last.t < SLOW_MODE_MS) throw new UserError(`Slow mode: one message every ${SLOW_MODE_MS / 1000} seconds`);
     if (reply && !db.prepare("SELECT 1 FROM chat WHERE id = ? AND hidden = 0 AND kind = 'msg'").get(reply)) throw new UserError('That message is gone');

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWallet } from './Wallet';
 import { Icon, Btc } from './icons';
 import { ChatSidebar } from './Chat';
+import { Rewards, ProfileCard } from './Rewards';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
 import { ORIGINALS } from '@/lib/games';
@@ -73,6 +74,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="page-col">
         <main className={`main ${path === '/' ? 'home' : ''}`} id="main">{children}</main>
         <WinToasts />
+        <ProfileCard />
         <Footer />
       </div>
 
@@ -86,6 +88,7 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
   const { me, shown, join, setBalance } = useWallet();
   const [muted, setM] = useState(false);
   const [msg, setMsg] = useState('');
+  const [rewards, setRewards] = useState(false);
   useEffect(() => setM(isMuted()), []);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
   async function refill() {
@@ -96,7 +99,7 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
     <header className="topbar">
       <a href="#main" className="skip">Skip to content</a>
       <button className="icon-btn" type="button" onClick={onMenu} aria-label="Collapse or expand menu"><Icon name="menu" /></button>
-      <Link href="/" className="top-logo" aria-label="RIVAL home"><img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" /></Link>
+      <Link href="/" className="top-logo" aria-label="RIVAL home"><img src="/brand/rival-logo.webp" alt="RIVAL" /></Link>
       <nav className="top-nav" aria-label="Sections">
         {TOP_NAV.map(([h, l, i]) => <Link key={h} href={h} className={path === h ? 'on' : ''}><Icon name={i} size={18} />{l}</Link>)}
       </nav>
@@ -106,8 +109,10 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
           <Btc />
           <b><span className="cur">$</span>{fmt(shown)}</b>
           <button type="button" className="wallet-btn" onClick={refill} title="Add 10,000 play credits">Refill</button>
+          <button type="button" className="wallet-btn gift" onClick={() => setRewards(true)} title="Daily chest and rakeback" aria-label="Rewards: daily chest and rakeback"><Icon name="gift" size={16} /></button>
         </div>
       )}
+      {rewards && <Rewards onClose={() => setRewards(false)} />}
       <span className="grow" />
       <button className="icon-btn" type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} onClick={() => { setMuted(!muted); setM(!muted); }}>
         <Icon name={muted ? 'mute' : 'sound'} />
@@ -129,7 +134,7 @@ function Footer() {
     <footer className="site-foot-wrap">
       <div className="site-foot">
         <div className="foot-grid">
-          <div className="foot-brand"><img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" height={18} /><p>Play. Compete. Repeat.</p>
+          <div className="foot-brand"><img src="/brand/rival-logo.webp" alt="RIVAL" height={40} /><p>Play. Compete. Repeat.</p>
             <div className="foot-social" aria-label="Social">
               {['x', 'discord', 'youtube'].map(s => <span key={s} title="Coming later" aria-label={`${s} (coming later)`}><Icon name={s} size={18} /></span>)}
             </div>

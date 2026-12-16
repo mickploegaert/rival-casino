@@ -130,6 +130,9 @@ const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'paused_until', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'wagered', 'INTEGER NOT NULL DEFAULT 0'], // total units staked, for levels
   ['users', 'xp', 'INTEGER NOT NULL DEFAULT 0'], // mission rewards in units; level = wagered + xp
+  ['users', 'raked', 'INTEGER NOT NULL DEFAULT 0'], // wagered units already paid out as rakeback
+  ['users', 'chest_day', 'INTEGER NOT NULL DEFAULT 0'], // last day (UTC day number) the daily chest was opened
+  ['users', 'muted_until', 'INTEGER NOT NULL DEFAULT 0'], // chat mute for begging
   ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
   ['chat', 'meta', 'TEXT'],
   ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'], // 0 = no profile picture; else its version, for cache busting

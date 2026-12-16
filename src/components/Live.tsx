@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { showProfile } from './Rewards';
 import { api, fmt, x } from '@/lib/client';
 import { gameBySlug, artOf } from '@/lib/games';
 
@@ -22,7 +23,7 @@ export function LeaderList({ limit = 10 }: { limit?: number }) {
   const { leaders } = usePoll<{ leaders: Leader[] }>('/api/bets', 6000, { leaders: [] });
   if (!leaders.length) return <p className="empty">No winners yet this week. The first win puts you on the board.</p>;
   return <div>{leaders.slice(0, limit).map((l, i) => (
-    <div className="list-row" key={l.name}><span className="n">{i + 1}</span><span>{l.name} <span className="mut small">· {l.bets} wins</span></span><span className="v">{x(l.best)}</span></div>
+    <div className="list-row" key={l.name}><span className="n">{i + 1}</span><span><button type="button" className="name-link" onClick={() => showProfile(l.name)}>{l.name}</button> <span className="mut small">· {l.bets} wins</span></span><span className="v">{x(l.best)}</span></div>
   ))}</div>;
 }
 
@@ -36,7 +37,7 @@ function BetTable({ url, game }: { url: string; game?: string }) {
         <thead><tr><th>Game</th><th>User</th><th>Time</th><th className="r">Bet amount</th><th className="r">Multiplier</th><th className="r">Payout</th></tr></thead>
         <tbody>{bets.slice(0, 15).map(b => (
           <tr key={b.id}>
-            <td><span className="tg"><img src={artOf(b.game)} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />{gameBySlug(b.game)?.name ?? b.game}</span></td><td>{b.name}</td>
+            <td><span className="tg"><img src={artOf(b.game)} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />{gameBySlug(b.game)?.name ?? b.game}</span></td><td><button type="button" className="name-link" onClick={() => showProfile(b.name)}>{b.name}</button></td>
             <td className="mut">{new Date(b.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
             <td className="r">{fmt(b.wager)}</td><td className="r">{x(b.multiplier)}</td>
             <td className={`r ${b.payout > b.wager ? 'win' : 'loss'}`}>{b.payout > b.wager ? '+' : ''}{fmt(b.payout - b.wager)}</td>

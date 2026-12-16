@@ -1,12 +1,11 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useWallet } from './Wallet';
 import { Icon } from './icons';
 import { bgOf, SLOTS, slotBySymbol, thumbOf } from '@/lib/slots';
 
 /**
- * Full-bleed key art behind the top bar: public/background.png, served as AVIF/WebP in two sizes
+ * Full-bleed key art behind the top bar: public/rivalbackground.png, served as AVIF/WebP in two sizes
  * (see README "Swapping the hero artwork"). It drifts a little with the mouse and fades into the page.
  * The gradient on .home-bg shows while the image loads or if it fails.
  */
@@ -60,7 +59,7 @@ function Spotlight() {
         <img className="spot-bg" src={lead.img} alt="" />
         <img className="spot-poster" src={poster(lead)} alt="" />
         <span className="spot-copy">
-          <small className="spot-week"><Icon name="star" size={14} />Slot of the week</small>
+          <small className="spot-week">Slot of the week</small>
           <small className="spot-studio">{lead.tag}</small>
           <b>{lead.title}</b>
           <span className="spot-text">{lead.text}</span>
@@ -85,9 +84,8 @@ function Spotlight() {
   );
 }
 
-/** Home top: the key art is the hero. Headline in the sky between the two castles, promo tiles along the bottom (as on Stake). */
+/** Home top: the key art is the hero. Short white headline at the top, the art (flags and all) in full view, Featured starting at the fold. */
 export function Hero() {
-  const { me, join } = useWallet();
   const row = useRef<HTMLDivElement>(null);
   const move = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth, behavior: 'smooth' });
   return (
@@ -95,14 +93,8 @@ export function Hero() {
       <div className="hero-copy">
         <h1>The first casino that <span>can&apos;t take your money.</span></h1>
         <p>Because it&apos;s all play money. Provably fair Originals, {SLOTS.length.toLocaleString('en')} studio slots and zero regrets in the morning.</p>
-        <div className="hero-ctas">
-          {me === null
-            ? <button className="rv-btn hero-btn" type="button" onClick={() => join('register')}>Register and get 10,000 credits</button>
-            : <Link className="rv-btn hero-btn" href="/originals">Play Originals</Link>}
-          <Link className="rv-btn ghost hero-btn" href="/casino">Open the Casino</Link>
-        </div>
       </div>
-      {FEATURED_STYLE === 'spotlight' ? <div className="promo-wrap"><div className="promo-head"><h2><Icon name="gift" size={18} />Featured</h2></div><Spotlight /></div> : <div className="promo-wrap">
+      {FEATURED_STYLE === 'spotlight' ? <div className="promo-wrap"><div className="promo-head"><h2 className="wordmark small">RIVAL <span>Featured</span></h2></div><Spotlight /></div> : <div className="promo-wrap">
         <div className="promo-head">
           <h2><Icon name="gift" size={18} />Featured</h2>
           <div className="row-ctrl"><button type="button" aria-label="Previous promotions" onClick={() => move(-1)}>‹</button><button type="button" aria-label="More promotions" onClick={() => move(1)}>›</button></div>

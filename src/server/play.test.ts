@@ -129,7 +129,7 @@ test('towers difficulty and plinko rows are validated', () => {
   assert.equal(t.doors, 2);
   assert.equal(t.levels, 9);
   assert.throws(() => play(u.id, { game: 'towers', action: 'pick', col: 2 }), /col/);
-  assert.throws(() => play(u.id, { game: 'plinko', wager: 100, rows: 10 }), /rows/);
+  assert.throws(() => play(u.id, { game: 'plinko', wager: 100, rows: 17 }), /rows/);
   const p = play(u.id, { game: 'plinko', wager: 100, rows: 16, risk: 'high' }) as { path: number[] };
   assert.equal(p.path.length, 16);
 });
@@ -150,10 +150,15 @@ test('refill adds 10,000 credits every time, through the ledger', () => {
   assert.equal(ledgerSum(u.id), bal(u.id));
 });
 
-test('chat: filter, slow mode, replies and reports', async () => {
+test('chat: no word filter, begging mutes for 30 minutes, slow mode, replies and reports', async () => {
   const chat = await import('./chat.ts');
   const [a, b, c, d] = ['chat_a', 'chat_b', 'chat_c', 'chat_d'].map(user);
-  assert.equal(chat.clean('what the fuck, see www.scam.com'), 'what the ****, see [link removed]');
+  for (const t of ['tip me pls', 'can i get some credits', 'anyone rain me plz', 'geef me geld aub', 'im broke help']) assert.ok(chat.isBegging(t), t);
+  for (const t of ['what the fuck, gg', 'nice tip of the day', 'i want to play some mines', 'send it to 100x']) assert.ok(!chat.isBegging(t), t);
+  const e = user('chat_e');
+  assert.equal(chat.post(e.id, 'tip me pls', null, 1000).muted, chat.BEG_MUTE_MS);
+  assert.throws(() => chat.post(e.id, 'sorry', null, 2000), /Muted/);
+  chat.post(e.id, 'what the fuck', null, 1000 + chat.BEG_MUTE_MS);
   const t = 1_000_000;
   const { id } = chat.post(a.id, '  hello   all ', null, t);
   assert.throws(() => chat.post(a.id, 'again', null, t + 1000), /Slow mode/);
@@ -239,12 +244,6 @@ test('big wins reach the chat feed; wagered and stats add up', async () => {
   assert.equal(bal(u.id), START_BALANCE - 300_000 + s.totals.paid);
 });
 
-test('chat word filter catches stretched and look-alike spellings', async () => {
-  const { clean } = await import('./chat.ts');
-  for (const w of ['niggaaaa', 'N1GGA', 'f.u.c.k', 'sh1t']) assert.ok(!/[a-z0-9]{3}/i.test(clean(w).replace(/\*/g, '')), w);
-  assert.equal(clean('good game'), 'good game');
-});
-
 test('profile pictures: real images only, size capped, removable', async () => {
   const { setAvatar, avatarOf } = await import('./account.ts');
   const u = user('avatar_user');
@@ -293,4 +292,22 @@ test('daily missions count today\'s bets and pay XP once', async () => {
   claim(u.id, m.id, now);
   assert.equal((db.prepare('SELECT xp FROM users WHERE id = ?').get(u.id) as { xp: number }).xp, m.xp * 100);
   assert.throws(() => claim(u.id, m.id, now), /Already/);
+});
+
+test('rakeback pays 0.5% of new wagers once; the daily chest opens once a day', async () => {
+  const r = await import('./rewards.ts');
+  const u = user('rewards_a');
+  assert.throws(() => r.claimRakeback(u.id), /Nothing/);
+  play(u.id, { game: 'dice', wager: 100_000, target: 50 });
+  assert.equal(r.rewards(u.id).rakeback, 500);
+  const before = bal(u.id);
+  assert.equal(r.claimRakeback(u.id).amount, 500);
+  assert.equal(bal(u.id), before + 500);
+  assert.throws(() => r.claimRakeback(u.id), /Nothing/);
+  assert.equal(r.CHEST.reduce((s, c) => s + c.weight, 0), 1000);
+  const day = 20_000 * 86_400_000;
+  const c = r.openChest(u.id, day, 999);
+  assert.equal(c.index, r.CHEST.length - 1);
+  assert.throws(() => r.openChest(u.id, day + 1000), /tomorrow/);
+  assert.equal(r.openChest(u.id, day + 86_400_000, 0).index, 0);
 });

@@ -47,7 +47,7 @@ export default function SlotPage({ params }: { params: Promise<{ id: string }> }
             <div className="actions"><button type="button" className="rv-btn" onClick={confirm18}>I am 18 or older</button><Link href="/casino" className="rv-btn ghost">Leave</Link></div>
           </div>
         )}
-        {adult && state === 'loading' && <div className="slot-overlay"><img src={thumbOf(g)} alt="" /><img className="logo-load" src="/brand/rival-swords.webp" alt="Loading" /><p>Loading {g.n}…</p></div>}
+        {adult && state === 'loading' && <div className="slot-overlay slot-loading" style={{ '--art': `url(${thumbOf(g)})` } as React.CSSProperties}><img src={thumbOf(g)} alt="" /><p>Loading {g.n}…</p><i className="load-bar" aria-hidden="true" /></div>}
         {adult && state === 'slow' && (
           <div className="slot-overlay">
             <img src={thumbOf(g)} alt="" />

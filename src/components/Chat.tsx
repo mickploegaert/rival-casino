@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { showProfile } from './Rewards';
 import { useWallet } from './Wallet';
 import { Icon, Btc } from './icons';
 import Link from 'next/link';
@@ -85,8 +86,9 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         setBalance(r.balance); setText('');
         return;
       }
-      await api('/api/chat', { text, replyTo: reply?.id });
+      const r = await api<{ muted?: number }>('/api/chat', { text, replyTo: reply?.id });
       setText(''); setReply(null); setWait(3);
+      if (r.muted) return setErr('No begging. You are muted for 30 minutes.');
       last.current = Math.max(0, last.current); // next poll picks it up
       const f = await api<Feed>(`/api/chat?after=${last.current}`);
       setMsgs(m => [...m, ...f.messages.filter(x => !m.some(y => y.id === x.id))].slice(-100));
@@ -119,7 +121,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         {msgs.map(m => m.kind === 'win' ? (
           <Link key={m.id} href={`/games/${m.meta.game}`} className="chat-line win-line">
             <img className="win-art" src={artOf(m.meta.game)} alt="" />
-            <span className="win-text"><span><b>{m.name}</b> won on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span><span className="win-nums"><b className="amt"><Btc size={12} />${short(m.meta.payout)}</b><span className="mult">{mult(m.meta.multiplier)}</span></span></span>
+            <span className="win-text"><span><b className="who-link" onClick={() => showProfile(m.name)}>{m.name}</b> won on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span><span className="win-nums"><b className="amt"><Btc size={12} />${short(m.meta.payout)}</b><span className="mult">{mult(m.meta.multiplier)}</span></span></span>
           </Link>
         ) : m.kind === 'tip' ? (
           <p key={m.id} className="chat-line tip-line"><b>@{m.name}</b> tipped <b>@{m.meta.to}</b> <b className="amt">{fmt(m.meta.amount)}</b></p>
@@ -129,7 +131,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
           <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''}`}>
             {m.reply_name && <p className="quote">↪ @{m.reply_name}: {m.reply_text}</p>}
             <p className="msg-line" title={new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>
-              {m.avatar && <img className="chat-av" src={m.avatar} alt="" />}<LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}:</span> {m.text}
+              {m.avatar && <img className="chat-av" src={m.avatar} alt="" />}<LevelBadge level={m.level} color={m.color} /><button type="button" className="who" style={{ color: m.color }} onClick={() => showProfile(m.name)} title={`View ${m.name}`}>{m.name}:</button> {m.text}
             </p>
             <div className="msg-acts">
               {me && <button type="button" onClick={() => setReply(m)} aria-label={`Reply to ${m.name}`}>Reply</button>}
@@ -157,9 +159,9 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         {me && <div className="chat-tools">
           <button type="button" onClick={() => setText('/tip @')}>Tip</button>
           <button type="button" onClick={() => setText('/rain ')}>Rain</button>
-          <span className="chat-rules">Slow mode 3s · no links</span>
+          <span className="chat-rules">Slow mode 3s · no begging</span>
         </div>}
-        {!me && <p className="chat-rules">Slow mode 3s · 200 characters · no links</p>}
+        {!me && <p className="chat-rules">Slow mode 3s · 200 characters · no begging</p>}
       </form>
     </aside>
   );

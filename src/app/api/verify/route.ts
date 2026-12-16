@@ -23,7 +23,7 @@ export const POST = route(async req => {
     case 'dice': return { hash, roll: Math.floor(fair.floats(s, 1)[0] * 10001) / 100 };
     case 'limbo': return { hash, result: fair.crash(s) };
     case 'plinko': {
-      const rows = PLINKO_ROWS.includes(Number(b.rows) as 8) ? Number(b.rows) : 8;
+      const rows = PLINKO_ROWS.includes(Number(b.rows) as (typeof PLINKO_ROWS)[number]) ? Number(b.rows) : 8;
       const risk = PLINKO_RISKS.includes(b.risk as Risk) ? (b.risk as Risk) : 'medium';
       return { hash, rows, risk, ...fair.plinko(s, rows, risk) };
     }

@@ -48,12 +48,12 @@ test('mines places distinct mines and pays fair odds minus edge', () => {
   assert.equal(minesMultiplier(24, 1), 24.75); // 0.99 * 25
 });
 
-test('every plinko table returns between 98% and 99%, and paths match buckets', () => {
+test('every plinko table returns about 99% (98.9 to 99.2, as on Stake), and paths match buckets', () => {
   for (const rows of PLINKO_ROWS) for (const risk of PLINKO_RISKS) {
     const t = plinkoTable(rows, risk);
     const ev = t.reduce((s, m, i) => s + m * plinkoOdds(rows)[i], 0);
     assert.equal(t.length, rows + 1);
-    assert.ok(ev > 0.98 && ev < 0.99, `${rows} ${risk} ev ${ev}`);
+    assert.ok(ev > 0.989 && ev < 0.992, `${rows} ${risk} ev ${ev}`);
   }
   const r = plinko(seeds(3), 16, 'high');
   assert.equal(r.path.length, 16);

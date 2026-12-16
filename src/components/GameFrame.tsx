@@ -47,7 +47,7 @@ export function GameFrame({ slug }: { slug: string }) {
             <button type="button" className={panel === 'stats' ? 'on' : ''} aria-label="Session stats" aria-pressed={panel === 'stats'} onClick={() => setPanel(p => (p === 'stats' ? '' : 'stats'))}><Icon name="stats" size={18} /></button>
             <button type="button" aria-label="Fullscreen" onClick={fullscreen}><Icon name="expand" size={18} /></button>
           </div>
-          <img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" className="bar-logo" />
+          <img src="/brand/rival-logo.webp" alt="RIVAL" className="bar-logo" />
           <button type="button" className="fair-btn" onClick={() => setPanel('fair')}><Icon name="fair" size={16} />Fairness</button>
           {panel === 'settings' && <Settings />}
           {panel === 'stats' && <SessionStats slug={slug} />}
