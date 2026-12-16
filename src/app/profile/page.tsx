@@ -5,6 +5,7 @@ import { useWallet } from '@/components/Wallet';
 import { LevelRing } from '@/components/Level';
 import { levelOf, TIERS, xpFor } from '@/lib/levels';
 import { gameBySlug } from '@/lib/games';
+import { useRef } from 'react';
 
 type Totals = { bets: number; wagered: number; paid: number; best: number; wins: number };
 type Game = Totals & { game: string };
@@ -23,7 +24,7 @@ export default function Profile() {
   return (
     <div className="wrap page profile">
       <section className="panel profile-head">
-        {me ? <LevelRing wagered={me.wagered} name={me.name} size={84} /> : <div className="skeleton" style={{ width: 84, height: 84, borderRadius: '50%' }} />}
+        {me ? <AvatarEdit /> : <div className="skeleton" style={{ width: 96, height: 96, borderRadius: '50%' }} />}
         <div className="grow">
           <h1>{me?.name ?? <span className="skeleton" style={{ display: 'inline-block', width: 160, height: 36 }} />}</h1>
           <p className="mut"><b style={{ color: l.color }}>{l.tier}</b> · Level {l.level}{l.level < 50 ? ` · ${Math.round(l.next - l.xp).toLocaleString('en')} credits wagered to level ${l.level + 1}` : ' · top level'}</p>
@@ -104,6 +105,40 @@ function ProfitChart({ bets }: { bets: Bet[] }) {
           <span>Bet {h + 1} · {gameBySlug(bets[h].game)?.name ?? bets[h].game} · {bets[h].payout > bets[h].wager ? 'won' : 'lost'} {fmt(Math.abs(bets[h].payout - bets[h].wager))}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Profile picture: shrunk to 160×160 WebP in the browser, then stored on the server. */
+function AvatarEdit() {
+  const { me, reload } = useWallet();
+  const file = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function pick(f: File | undefined) {
+    if (!f) return;
+    setErr(''); setBusy(true);
+    try {
+      const img = await createImageBitmap(f);
+      const c = document.createElement('canvas'); c.width = c.height = 160;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160); // centre crop
+      await api('/api/profile', { avatar: c.toDataURL('image/webp', 0.85) });
+      reload();
+    } catch (e) { setErr((e as Error).message || 'Could not read that picture'); }
+    finally { setBusy(false); if (file.current) file.current.value = ''; }
+  }
+  async function remove() { setBusy(true); try { await api('/api/profile', { avatar: null }); reload(); } finally { setBusy(false); } }
+  if (!me) return null;
+  return (
+    <div className="avatar-edit">
+      <button type="button" className="avatar-btn" onClick={() => file.current?.click()} disabled={busy} aria-label="Change profile picture">
+        <LevelRing wagered={me.wagered} name={me.name} src={me.avatar} size={96} />
+        <span className="avatar-cam">{busy ? '…' : 'Change'}</span>
+      </button>
+      <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
+      {me.avatar && <button type="button" className="link-btn small" onClick={remove} disabled={busy}>Remove picture</button>}
+      {err && <p className="err small">{err}</p>}
     </div>
   );
 }

@@ -110,7 +110,12 @@ CREATE TABLE IF NOT EXISTS chat_reports (
   user_id INTEGER NOT NULL REFERENCES users(id),
   PRIMARY KEY (message_id, user_id)
 );
-CREATE INDEX IF NOT EXISTS bets_recent ON bets(created_at);`;
+CREATE INDEX IF NOT EXISTS bets_recent ON bets(created_at);
+CREATE TABLE IF NOT EXISTS avatars (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  type TEXT NOT NULL,
+  data BLOB NOT NULL
+);`;
 
 // Columns added after the first release; ALTER only when missing so old databases keep working.
 const ADDED_COLUMNS: [string, string, string][] = [
@@ -119,6 +124,7 @@ const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'wagered', 'INTEGER NOT NULL DEFAULT 0'], // total units staked, for levels
   ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
   ['chat', 'meta', 'TEXT'],
+  ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'], // 0 = no profile picture; else its version, for cache busting
 ];
 // Fills a newly added column from existing data, once.
 const BACKFILL: Record<string, string> = {

@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 
-export type Me = { name: string; balance: number; clientSeed: string; nonce: number; seedHash: string; hasPassword: boolean; pausedUntil: number; wagered: number };
+export type Me = { name: string; balance: number; clientSeed: string; nonce: number; seedHash: string; hasPassword: boolean; pausedUntil: number; wagered: number; avatar: string | null };
 type Mode = 'register' | 'login';
 type Wallet = {
   me: Me | null | undefined; // undefined while loading

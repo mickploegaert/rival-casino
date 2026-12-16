@@ -242,3 +242,16 @@ test('chat word filter catches stretched and look-alike spellings', async () => 
   for (const w of ['niggaaaa', 'N1GGA', 'f.u.c.k', 'sh1t']) assert.ok(!/[a-z0-9]{3}/i.test(clean(w).replace(/\*/g, '')), w);
   assert.equal(clean('good game'), 'good game');
 });
+
+test('profile pictures: real images only, size capped, removable', async () => {
+  const { setAvatar, avatarOf } = await import('./account.ts');
+  const u = user('avatar_user');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64');
+  assert.ok(setAvatar(u.id, `data:image/png;base64,${png}`, 123) === 123);
+  assert.equal(avatarOf(u.id)!.type, 'image/png');
+  assert.throws(() => setAvatar(u.id, `data:image/jpeg;base64,${png}`), /not a real picture/);
+  assert.throws(() => setAvatar(u.id, 'data:text/html;base64,PGI+'), /PNG, JPEG or WebP/);
+  assert.throws(() => setAvatar(u.id, `data:image/png;base64,${Buffer.alloc(120_000, 0x89).toString('base64')}`), /too big|not a real/);
+  setAvatar(u.id, null);
+  assert.equal(avatarOf(u.id), undefined);
+});

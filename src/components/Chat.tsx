@@ -7,7 +7,7 @@ import { api, fmt } from '@/lib/client';
 import { gameBySlug } from '@/lib/games';
 import { LevelBadge } from './Level';
 
-type Msg = { id: number; name: string; text: string; kind: 'msg' | 'win' | 'tip' | 'rain'; meta: any; level: number; color: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+type Msg = { id: number; avatar: string | null; name: string; text: string; kind: 'msg' | 'win' | 'tip' | 'rain'; meta: any; level: number; color: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
 
 const short = (units: number) => { const c = units / 100; return c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : c >= 1e3 ? `${(c / 1e3).toFixed(1)}K` : c.toFixed(2); };
 const mult = (m: number) => `${m >= 100 ? Math.round(m).toLocaleString('en') : m.toFixed(2)}×`;
@@ -124,7 +124,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         ) : (
           <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''}`}>
             {m.reply_name && <p className="quote">↪ <b>{m.reply_name}</b> {m.reply_text}</p>}
-            <p><LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}</span> {m.text}</p>
+            <p>{m.avatar ? <img className="chat-av" src={m.avatar} alt="" /> : null}<LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}</span> {m.text}</p>
             <div className="msg-acts">
               {me && <button type="button" onClick={() => setReply(m)} aria-label={`Reply to ${m.name}`}>Reply</button>}
               {me && m.name !== me.name && <button type="button" onClick={() => setText(`/tip ${m.name} `)} aria-label={`Tip ${m.name}`}>Tip</button>}

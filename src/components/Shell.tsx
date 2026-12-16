@@ -85,20 +85,14 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
   const { me, shown, join, setBalance } = useWallet();
   const [muted, setM] = useState(false);
   const [msg, setMsg] = useState('');
-  const [solid, setSolid] = useState(false);
   useEffect(() => setM(isMuted()), []);
-  useEffect(() => {
-    const on = () => setSolid(scrollY > 40);
-    on(); addEventListener('scroll', on, { passive: true });
-    return () => removeEventListener('scroll', on);
-  }, []);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
   async function refill() {
     try { setBalance((await api<{ balance: number }>('/api/refill', {})).balance); flash('+10,000 play credits'); }
     catch (e) { flash((e as Error).message); }
   }
   return (
-    <header className={`topbar ${path === '/' && !solid ? 'clear' : ''}`}>
+    <header className="topbar">
       <a href="#main" className="skip">Skip to content</a>
       <button className="icon-btn" type="button" onClick={onMenu} aria-label="Collapse or expand menu"><Icon name="menu" /></button>
       <Link href="/" className="top-logo" aria-label="RIVAL home"><img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" /></Link>
@@ -170,7 +164,7 @@ function AccountMenu({ flash }: { flash: (t: string) => void }) {
   return (
     <div className="acct" ref={ref}>
       <button type="button" className="acct-btn" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        <LevelRing wagered={me!.wagered} name={me!.name} /><span className="acct-name">{me!.name}<small>Level {levelOf(me!.wagered).level}</small></span>
+        <LevelRing wagered={me!.wagered} name={me!.name} src={me!.avatar} /><span className="acct-name">{me!.name}<small>Level {levelOf(me!.wagered).level}</small></span>
       </button>
       {open && (
         <div className="menu" role="menu">

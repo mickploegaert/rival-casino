@@ -7,7 +7,7 @@ export const START_BALANCE = 1_000_000; // 10,000.00 credits
 const SESSION_DAYS = 30;
 export const BREAKS = [24, 168, 720]; // hours: a day, a week, a month
 
-export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number; wagered: number };
+export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number; wagered: number; avatar_at: number };
 
 // Passwords: scrypt with a per-user salt, compared in constant time.
 const hashPassword = (pw: string, salt = randomBytes(16).toString('hex')) => `scrypt:${salt}:${scryptSync(pw, salt, 32).toString('hex')}`;
@@ -82,6 +82,29 @@ export function setPassword(userId: number, password: unknown) {
 }
 
 /** Responsible play: blocks all betting until the break ends. It cannot be shortened. */
+const AVATAR_TYPES: Record<string, (b: Buffer) => boolean> = {
+  'image/png': b => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
+  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8,
+  'image/webp': b => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP',
+};
+/** Profile picture as a data URL (the browser shrinks it first), or null to remove it. Max 100 KB, checked by file signature. */
+export function setAvatar(userId: number, dataUrl: unknown, now = Date.now()) {
+  if (dataUrl === null) {
+    db.prepare('DELETE FROM avatars WHERE user_id = ?').run(userId);
+    db.prepare('UPDATE users SET avatar_at = 0 WHERE id = ?').run(userId);
+    return 0;
+  }
+  const m = typeof dataUrl === 'string' ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/) : null;
+  if (!m) throw new UserError('Use a PNG, JPEG or WebP picture');
+  const bytes = Buffer.from(m[2], 'base64');
+  if (bytes.length > 100_000) throw new UserError('That picture is too big');
+  if (!AVATAR_TYPES[m[1]](bytes)) throw new UserError('That file is not a real picture');
+  db.prepare('INSERT INTO avatars (user_id, type, data) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET type = excluded.type, data = excluded.data').run(userId, m[1], bytes);
+  db.prepare('UPDATE users SET avatar_at = ? WHERE id = ?').run(now, userId);
+  return now;
+}
+export const avatarOf = (userId: number) => db.prepare('SELECT type, data FROM avatars WHERE user_id = ?').get(userId) as { type: string; data: Uint8Array } | undefined;
+
 export function takeBreak(userId: number, hours: unknown, now = Date.now()) {
   if (!BREAKS.includes(hours as number)) throw new UserError('Choose a day, a week or a month');
   const until = now + (hours as number) * 3_600_000;

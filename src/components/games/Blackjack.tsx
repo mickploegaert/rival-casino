@@ -37,19 +37,6 @@ function Card({ c, hand, i, delay, sideways, hole }: { c?: number; hand: number;
   );
 }
 
-const DENOMS: [number, string][] = [[100_000, '#E8B64B'], [10_000, '#9565FF'], [1_000, '#2FD6A0'], [100, '#D8404E'], [10, '#4F5BFF']];
-function Chips({ units, state }: { units: number; state?: string }) {
-  const chips: string[] = [];
-  let left = units;
-  for (const [v, col] of DENOMS) while (left >= v && chips.length < 7) { chips.push(col); left -= v; }
-  if (!chips.length && units > 0) chips.push(DENOMS[4][1]);
-  return (
-    <div className={`chipstack ${state ?? ''}`} aria-hidden="true">
-      {chips.map((col, i) => <span key={i} style={{ '--c': col, '--i': i, '--jx': `${(jitter(units, i) * 4 - 2).toFixed(1)}px` } as React.CSSProperties} />)}
-    </div>
-  );
-}
-
 function outcome(h: Hand, v: View, single: boolean): [string, 'win' | 'lose' | 'push'] | null {
   if (!v.over) return null;
   if (h.surrendered) return ['Surrendered', 'lose'];
@@ -143,75 +130,85 @@ export default function Blackjack() {
             table={[['Suited trips', TRIO.suitedTrips - 1], ['Straight flush', TRIO.straightFlush - 1], ['Three of a kind', TRIO.trips - 1], ['Straight', TRIO.straight - 1], ['Flush', TRIO.flush - 1]]} rtp={RTP.trio} />
         </div>}
         {!playing && <button className="rv-btn big-btn" onClick={deal} disabled={b.busy}>Place bet</button>}
-        {offer ? (
-          <div className="bj-insure" role="group" aria-label="Insurance">
-            <p>Dealer shows an ace. Insurance costs {fmt(Math.floor(v!.wager / 2))} and pays 2 to 1.</p>
-            <div className="bj-actions">
-              <button className="rv-btn" onClick={() => act('insure')} disabled={b.busy}>Insure <kbd>I</kbd></button>
-              <button className="rv-btn ghost" onClick={() => act('noinsure')} disabled={b.busy}>No thanks <kbd>N</kbd></button>
-            </div>
-          </div>
-        ) : (
-          <div className="bj-actions">
-            <button className="rv-btn ghost" onClick={() => act('hit')} disabled={!can.hit || b.busy}>Hit <kbd>H</kbd></button>
-            <button className="rv-btn ghost" onClick={() => act('stand')} disabled={!can.stand || b.busy}>Stand <kbd>S</kbd></button>
-            <button className="rv-btn ghost" onClick={() => act('double')} disabled={!can.double || b.busy}>Double <kbd>D</kbd></button>
-            <button className="rv-btn ghost" onClick={() => act('split')} disabled={!can.split || b.busy}>Split <kbd>P</kbd></button>
-            <button className="rv-btn ghost wide" onClick={() => act('surrender')} disabled={!can.surrender || b.busy}>Surrender, get half back <kbd>R</kbd></button>
-          </div>
-        )}
         <ProfitField wager={staked} multiplier={v?.done && v.multiplier !== undefined ? v.multiplier : 1} />
         <Err text={b.err} />
-        <label className="toggle-row"><input type="checkbox" checked={fast} onChange={e => { setFast(e.target.checked); try { localStorage.setItem('rival-bj-fast', e.target.checked ? '1' : '0'); } catch {} }} /> Fast mode</label>
         <Proof nonce={nonce} />
       </div>
 
       <div className={`stage bj-stage ${fast ? 'fast' : ''}`}>
         <p className="sr-only" aria-live="polite">{say}</p>
-        <div className="bj-felt">
-          <div className="bj-shoe" aria-hidden="true"><CardBack /><CardBack /><CardBack /></div>
-          <div className="bj-tray" aria-hidden="true" />
-          <svg className="bj-print" viewBox="0 0 800 300" aria-hidden="true">
-            <defs><path id="bj-arc1" d="M110 62 Q400 232 690 62" /><path id="bj-arc2" d="M150 14 Q400 168 650 14" /></defs>
-            <text><textPath href="#bj-arc1" startOffset="50%" textAnchor="middle" className="bj-arc-big">BLACKJACK PAYS 3 TO 2</textPath></text>
-            <text><textPath href="#bj-arc2" startOffset="50%" textAnchor="middle" className="bj-arc-small">INSURANCE PAYS 2 TO 1 · DEALER STANDS ON ALL 17s</textPath></text>
-            <image href="/brand/rival-mark.svg" x="380" y="196" width="40" height="40" opacity=".22" />
+        <div className="bj-table">
+          <div className="bj-deck" aria-hidden="true"><CardBack /><CardBack /><CardBack /></div>
+          <svg className="bj-print" viewBox="0 0 700 220" aria-hidden="true">
+            <path d="M40 30 Q350 250 660 30" className="bj-line" />
+            <defs><path id="bj-l" d="M70 70 Q200 176 318 176" /><path id="bj-r" d="M382 176 Q500 176 630 70" /></defs>
+            <text className="bj-arc"><textPath href="#bj-l" startOffset="50%" textAnchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
+            <text className="bj-arc"><textPath href="#bj-r" startOffset="50%" textAnchor="middle">INSURANCE PAYS 2 TO 1</textPath></text>
+            <text x="350" y="186" textAnchor="middle" className="bj-brand">RIVAL</text>
           </svg>
 
           <div className="bj-dealer">
-            <div className="bj-cards">
-              {v ? v.dealer.map((c, i) => <Card key={i} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />) : null}
-              {v && !v.over && <Card key={1} hand={9} i={1} delay={order('d', 1)} hole />}
+            <div className="bj-hand-row">
+              <div className="bj-cards">
+                {v ? v.dealer.map((c, i) => <Card key={i} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />) : null}
+                {v && !v.over && <Card key={1} hand={9} i={1} delay={order('d', 1)} hole />}
+              </div>
+              {v && <span className="bj-total">{v.dealerTotal}</span>}
             </div>
-            {v && <span className="bj-total">{v.dealerTotal}{!v.over ? ' + ?' : ''}</span>}
             {v?.insurance === 'taken' && <span className="bj-chip-note">Insured {fmt(v.insured)}</span>}
           </div>
 
           <div className={`bj-spots n${v?.hands.length ?? 1}`}>
             {(v?.hands ?? [null]).map((h, hi) => {
               const o = h && v ? outcome(h, v, single) : null;
-              const active = playing && !offer && hi === v!.active;
+              const active = playing && !offer && v!.hands.length > 1 && hi === v!.active;
+              const paid = o ? handPay(h!, v!, o[0]) : 0;
               return (
                 <div key={hi} className={`bj-spot ${active ? 'active' : ''} ${o ? o[1] : ''}`}>
-                  <div className="bj-cards">
-                    {h?.cards.map((c, i) => <Card key={i} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
+                  <div className="bj-hand-row">
+                    <div className="bj-cards">
+                      {h?.cards.map((c, i) => <Card key={i} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
+                    </div>
+                    {h && <span className={`bj-total ${o ? o[1] : ''}`}>{h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total}</span>}
                   </div>
-                  {h && <span className="bj-total">{h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total}</span>}
-                  <div className="bj-circle">
-                    <Chips units={(h ? h.bet : 1) * (v?.wager ?? b.units)} state={o ? o[1] : undefined} />
-                  </div>
-                  {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{handPay(h!, v!, o[0]) > 0 ? ` · ${fmt(handPay(h!, v!, o[0]))}` : ''}</span>}
+                  <span className="bj-bet"><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span><i className="bj-chip" /></span>
+                  {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · ${fmt(paid)}` : ''}</span>}
                 </div>
               );
             })}
-            {v && (v.side.pair || v.side.trio) && (
-              <div className="bj-sides">
-                {(['pair', 'trio'] as const).map(k => { const s = v.side[k]; return s && (
-                  <span key={k} className={`bj-pill ${s.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Pair Up' : 'Trio'}: {s.pays ? `${s.name} · ${fmt(s.stake * s.pays)}` : 'no win'}</span>
-                ); })}
+          </div>
+          {v && (v.side.pair || v.side.trio) && (
+            <div className="bj-sides">
+              {(['pair', 'trio'] as const).map(k => { const s = v.side[k]; return s && (
+                <span key={k} className={`bj-pill ${s.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Pair Up' : 'Trio'}: {s.pays ? `${s.name} · ${fmt(s.stake * s.pays)}` : 'no win'}</span>
+              ); })}
+            </div>
+          )}
+        </div>
+
+        <div className="bj-toolbar">
+          <span className="bj-rtp">RTP {RTP.main}%</span>
+        <label className="bj-tool" title="Fast mode"><input type="checkbox" checked={fast} onChange={e => { setFast(e.target.checked); try { localStorage.setItem('rival-bj-fast', e.target.checked ? '1' : '0'); } catch {} }} /> <span>Fast</span></label>
+          <span className="bj-tool" title="Hotkeys: H hit, S stand, D double, P split, R surrender, I/N insurance, Space deal"><kbd>H</kbd><kbd>S</kbd><kbd>D</kbd><kbd>P</kbd></span>
+        </div>
+        <div className="bj-actionbar">
+            {offer ? (
+              <div className="bj-insure" role="group" aria-label="Insurance">
+                <p>Dealer shows an ace. Insurance costs {fmt(Math.floor(v!.wager / 2))} and pays 2 to 1.</p>
+                <div className="bj-actions">
+                  <button className="bj-act gold" onClick={() => act('insure')} disabled={b.busy}>Insure <kbd>I</kbd></button>
+                  <button className="bj-act" onClick={() => act('noinsure')} disabled={b.busy}>No thanks <kbd>N</kbd></button>
+                </div>
+              </div>
+            ) : (
+              <div className="bj-actions">
+                <button className="bj-act" onClick={() => act('hit')} disabled={!can.hit || b.busy}><i className="ic hit" />Hit</button>
+                <button className="bj-act" onClick={() => act('stand')} disabled={!can.stand || b.busy}><i className="ic stand" />Stand</button>
+                <button className="bj-act" onClick={() => act('split')} disabled={!can.split || b.busy}><i className="ic split" />Split</button>
+                <button className="bj-act" onClick={() => act('double')} disabled={!can.double || b.busy}><i className="ic double" />Double</button>
+                <button className="bj-act small" onClick={() => act('surrender')} disabled={!can.surrender || b.busy} title="Surrender: give up and get half your bet back (R)">Surrender</button>
               </div>
             )}
-          </div>
         </div>
       </div>
     </div>

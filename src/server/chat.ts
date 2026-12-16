@@ -17,15 +17,15 @@ const LINKS = /\b(https?:\/\/|www\.)\S+|\b\S+\.(com|net|org|io|gg|nl|xyz)\b/gi;
 
 export const clean = (t: string) => t.replace(WORDS, m => '*'.repeat(m.length)).replace(LINKS, '[link removed]');
 
-type Row = { id: number; name: string; text: string; kind: string; meta: string | null; wagered: number; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
-export type Msg = Omit<Row, 'meta' | 'wagered'> & { meta: Record<string, unknown> | null; level: number; color: string };
+type Row = { id: number; uid: number; avatar_at: number; name: string; text: string; kind: string; meta: string | null; wagered: number; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+export type Msg = Omit<Row, 'meta' | 'wagered' | 'uid' | 'avatar_at'> & { meta: Record<string, unknown> | null; level: number; color: string; avatar: string | null };
 
 export function messages(after = 0): Msg[] {
-  const rows = db.prepare(`SELECT c.id, u.name, c.text, c.kind, c.meta, u.wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
+  const rows = db.prepare(`SELECT c.id, u.id AS uid, u.avatar_at, u.name, c.text, c.kind, c.meta, u.wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
     FROM chat c JOIN users u ON u.id = c.user_id
     LEFT JOIN chat r ON r.id = c.reply_to AND r.hidden = 0 LEFT JOIN users ru ON ru.id = r.user_id
     WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];
-  return rows.reverse().map(({ meta, wagered, ...m }) => { const l = levelOf(wagered); return { ...m, text: clean(m.text), reply_text: m.reply_text && clean(m.reply_text), meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color }; }); // re-filter: the word list grows
+  return rows.reverse().map(({ meta, wagered, uid, avatar_at, ...m }) => { const l = levelOf(wagered); return { ...m, text: clean(m.text), reply_text: m.reply_text && clean(m.reply_text), meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color, avatar: avatar_at ? `/api/avatar/${uid}?v=${avatar_at}` : null }; }); // re-filter: the word list grows
 }
 
 // Big wins go into the chat feed as ticker lines.
