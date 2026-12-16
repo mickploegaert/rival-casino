@@ -143,10 +143,11 @@ export function openRound(userId: number, game: Game) {
   return r ? { done: false, ...view(r) } : null;
 }
 
-export function recentBets(userId?: number, big = false) {
-  return userId
-    ? db.prepare('SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.detail, b.seed_hash, b.client_seed, b.nonce, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE b.user_id = ? ORDER BY b.id DESC LIMIT 50').all(userId)
-    : db.prepare('SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE b.multiplier >= ? ORDER BY b.id DESC LIMIT 15').all(big ? 10 : 0);
+/** Feed of settled bets: one player's last 50, or everyone's latest 15 filtered by size ('big' = 10×+, 'high' = 100+ credit stakes). */
+export function recentBets(userId?: number, filter: 'all' | 'big' | 'high' = 'all') {
+  if (userId) return db.prepare('SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.detail, b.seed_hash, b.client_seed, b.nonce, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE b.user_id = ? ORDER BY b.id DESC LIMIT 50').all(userId);
+  const where = filter === 'big' ? 'b.multiplier >= 10' : filter === 'high' ? 'b.wager >= 10000' : '1';
+  return db.prepare(`SELECT b.id, b.game, b.wager, b.payout, b.multiplier, b.created_at, u.name FROM bets b JOIN users u ON u.id = b.user_id WHERE ${where} ORDER BY b.id DESC LIMIT 15`).all();
 }
 
 /** Ladder race: best multiplier each player hit this week, so skill with risk beats volume. */

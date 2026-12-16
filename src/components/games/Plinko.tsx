@@ -58,16 +58,16 @@ export default function Plinko() {
     raf.current = balls.current.length ? requestAnimationFrame(tick) : 0;
   }
 
-  async function drop() {
+  async function drop(units = b.units) {
     sfx.click();
-    const r = await b.send<Res>({ game: 'plinko', wager: b.units, rows, risk });
+    const r = await b.send<Res>({ game: 'plinko', wager: units, rows, risk });
     if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
     for (let i = 1; i <= r.path.length; i++) setTimeout(sfx.peg, i * HOP);
     balls.current.push({ id: id.current++, pts: waypoints(r.path), t0: performance.now(), res: r });
     if (!raf.current) raf.current = requestAnimationFrame(tick);
-    return { wager: b.units, payout: r.payout };
+    return { wager: units, payout: r.payout };
   }
 
   function pos(ball: Ball): [number, number] {
@@ -94,7 +94,7 @@ export default function Plinko() {
               {PLINKO_ROWS.map(r => <option key={r} value={r}>{r}</option>)}
             </select></div>
         </div>
-        <BetButton a={a} busy={b.busy} label="Drop ball" once={drop} />
+        <BetButton a={a} b={b} busy={b.busy} label="Drop ball" once={drop} />
         <Err text={b.err} />
         {last && <p className={`result-note ${last.multiplier >= 1 ? 'win-text' : 'lose-text'}`}>Landed on {x(last.multiplier)}</p>}
         <Proof nonce={last?.nonce} />

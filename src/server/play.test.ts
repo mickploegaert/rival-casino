@@ -160,3 +160,25 @@ test('slots settle through the ledger and reproduce from the revealed seed', asy
   assert.equal(spin('kingdoms', () => it.next().value).multiplier, r.multiplier);
   assert.throws(() => play(u.id, { game: 'nope', wager: 100 }), /Unknown/);
 });
+
+test('chat: filter, slow mode, replies and reports', async () => {
+  const chat = await import('./chat.ts');
+  const [a, b, c, d] = ['chat_a', 'chat_b', 'chat_c', 'chat_d'].map(user);
+  assert.equal(chat.clean('what the fuck, see www.scam.com'), 'what the ****, see [link removed]');
+  const t = 1_000_000;
+  const { id } = chat.post(a.id, '  hello   all ', null, t);
+  assert.throws(() => chat.post(a.id, 'again', null, t + 1000), /Slow mode/);
+  chat.post(a.id, 'again', null, t + chat.SLOW_MODE_MS);
+  assert.throws(() => chat.post(b.id, '', null, t), /Type/);
+  assert.throws(() => chat.post(b.id, 'x'.repeat(201), null, t), /under/);
+  chat.post(b.id, 'hi a', id, t);
+  const reply = chat.messages().find(m => m.text === 'hi a')!;
+  assert.equal(reply.reply_name, 'chat_a');
+  assert.equal(chat.messages().find(m => m.id === id)!.text, 'hello all');
+  assert.throws(() => chat.report(a.id, id), /own/);
+  chat.report(b.id, id); chat.report(b.id, id); chat.report(c.id, id); // a repeat report does not count twice
+  assert.ok(chat.messages().some(m => m.id === id));
+  assert.equal(chat.report(d.id, id).hidden, true);
+  assert.ok(!chat.messages().some(m => m.id === id));
+  assert.deepEqual(chat.hiddenSince([id]), [id]);
+});

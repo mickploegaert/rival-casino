@@ -12,6 +12,9 @@
   --rv-white: #FFFFFF;
   --rv-muted: #A39DB5;      /* secondary text on dark */
   --rv-line: rgba(255, 255, 255, .08);
+  --rv-panel-2: #1C1926;    /* panels inside panels: chat, bet tables */
+  --rv-success: #2FD6A0;    /* small positive labels only: RTP pills, online dots */
+  --rv-danger: #FF6B73;     /* losses, mines, errors */
 
   /* Type */
   --rv-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
@@ -20,10 +23,22 @@
   /* Shape and depth */
   --rv-r-sm: 8px;   /* buttons, inputs, chips */
   --rv-r-md: 12px;  /* cards */
-  --rv-r-lg: 20px;  /* panels, app icon tiles */
+  --rv-r-lg: 16px;  /* panels, game cards, hero */
   --rv-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px rgba(0, 0, 0, .45);
   --rv-glow: 0 0 0 1px rgba(149, 101, 255, .5), 0 8px 28px rgba(149, 101, 255, .28);
   --rv-ease: 180ms cubic-bezier(.2, .7, .2, 1);
+
+  /* Type scale */
+  --rv-t-xs: 12px; --rv-t-sm: 13px; --rv-t-md: 15px; --rv-t-lg: 18px; --rv-t-xl: 24px; --rv-t-2xl: 32px; --rv-t-hero: clamp(40px, 4.4vw, 64px);
+
+  /* Spacing: 4px base */
+  --rv-s-1: 4px; --rv-s-2: 8px; --rv-s-3: 12px; --rv-s-4: 16px; --rv-s-5: 20px; --rv-s-6: 24px; --rv-s-8: 32px; --rv-s-10: 40px;
+
+  /* Motion */
+  --rv-fast: 150ms ease-out; --rv-med: 250ms ease-out; --rv-flip: 400ms cubic-bezier(.3, .7, .3, 1.2);
+
+  /* Layers */
+  --z-stage: 1; --z-sticky: 20; --z-drawer: 30; --z-modal: 50; --z-toast: 60;
 }
 
 .rv-btn {

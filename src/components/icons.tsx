@@ -14,6 +14,21 @@ const P: Record<string, string> = {
   care: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   menu: 'M4 6h16M4 12h16M4 18h16',
   slots: 'M4 5h16v14H4zM9 5v14M15 5v14',
+  originals: 'M12 2l2.4 6.6L21 9l-5 4.6L17.5 21 12 17.3 6.5 21 8 13.6 3 9l6.6-.4z',
+  home: 'M4 10.5L12 4l8 6.5V20h-5v-5H9v5H4z',
+  chat: 'M4 5h16v11H9l-5 4z',
+  close: 'M6 6l12 12M18 6L6 18',
+  send: 'M4 12l16-8-6 16-2-7z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  chevron: 'M9 6l6 6-6 6',
+  settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M18 15c2.5.5 4 2.5 4 6',
+  x: 'M4 4l16 16M20 4L4 20',
+  discord: 'M6 6c4-2 8-2 12 0l2 10c-2 2-4 3-6 3l-1-2M6 6L4 16c2 2 4 3 6 3l1-2M9 12h.01M15 12h.01',
+  youtube: 'M3 7c0-1 1-2 2-2h14c1 0 2 1 2 2v10c0 1-1 2-2 2H5c-1 0-2-1-2-2zM10 9l5 3-5 3z',
 };
 export function Icon({ name, size = 20 }: { name: keyof typeof P | string; size?: number }) {
   return (

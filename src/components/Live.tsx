@@ -26,19 +26,20 @@ export function LeaderList({ limit = 10 }: { limit?: number }) {
   ))}</div>;
 }
 
-function BetTable({ url }: { url: string }) {
-  const { bets } = usePoll<{ bets: Bet[] }>(url, 4000, { bets: [] });
+function BetTable({ url, game }: { url: string; game?: string }) {
+  const { bets: all } = usePoll<{ bets: Bet[] }>(url, 4000, { bets: [] });
+  const bets = game ? all.filter(b => b.game === game) : all;
   if (!bets.length) return <p className="empty">Nothing here yet. Bets appear the moment they settle.</p>;
   return (
     <div className="scroll">
-      <table>
-        <thead><tr><th>Game</th><th>Player</th><th>Time</th><th>Bet</th><th>Multiplier</th><th>Payout</th></tr></thead>
-        <tbody>{bets.map(b => (
+      <table className="bet-table">
+        <thead><tr><th>Game</th><th>User</th><th>Time</th><th className="r">Bet amount</th><th className="r">Multiplier</th><th className="r">Payout</th></tr></thead>
+        <tbody>{bets.slice(0, 15).map(b => (
           <tr key={b.id}>
-            <td>{gameBySlug(b.game)?.name ?? b.game}</td><td>{b.name}</td>
+            <td><span className="tg"><img src={`/games/${b.game}.svg`} alt="" />{gameBySlug(b.game)?.name ?? b.game}</span></td><td>{b.name}</td>
             <td className="mut">{new Date(b.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-            <td>{fmt(b.wager)}</td><td>{x(b.multiplier)}</td>
-            <td className={b.payout > b.wager ? 'win' : ''}>{b.payout > b.wager ? '+' : ''}{fmt(b.payout - b.wager)}</td>
+            <td className="r">{fmt(b.wager)}</td><td className="r">{x(b.multiplier)}</td>
+            <td className={`r ${b.payout > b.wager ? 'win' : 'loss'}`}>{b.payout > b.wager ? '+' : ''}{fmt(b.payout - b.wager)}</td>
           </tr>))}
         </tbody>
       </table>
@@ -46,16 +47,20 @@ function BetTable({ url }: { url: string }) {
   );
 }
 
-export function BetsBoard() {
-  const [tab, setTab] = useState<'all' | 'big' | 'race'>('all');
+const TABS = [['mine', 'My bets'], ['all', 'All bets'], ['high', 'High rollers'], ['race', 'Race leaderboard']] as const;
+const URLS = { mine: '/api/bets?mine', all: '/api/bets', high: '/api/bets?high' };
+
+/** Bet feed with tabs; on a game page `game` narrows My bets to that game. */
+export function BetsBoard({ game }: { game?: string }) {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('all');
   return (
     <div className="panel">
       <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
-        {([['all', 'All bets'], ['big', 'Big wins'], ['race', 'Ladder race']] as const).map(([k, l]) => (
+        {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {tab === 'race' ? <LeaderList /> : <BetTable url={tab === 'big' ? '/api/bets?big' : '/api/bets'} />}
+      {tab === 'race' ? <LeaderList /> : <BetTable url={URLS[tab]} game={tab === 'mine' ? game : undefined} />}
     </div>
   );
 }

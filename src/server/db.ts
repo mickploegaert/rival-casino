@@ -96,7 +96,21 @@ CREATE TABLE IF NOT EXISTS duels (
   created_at INTEGER NOT NULL,
   settled_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS duels_status ON duels(status, id);`;
+CREATE INDEX IF NOT EXISTS duels_status ON duels(status, id);
+CREATE TABLE IF NOT EXISTS chat (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  reply_to INTEGER REFERENCES chat(id),
+  hidden INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_reports (
+  message_id INTEGER NOT NULL REFERENCES chat(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  PRIMARY KEY (message_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS bets_recent ON bets(created_at);`;
 
 // Columns added after the first release; ALTER only when missing so old databases keep working.
 const ADDED_COLUMNS: [string, string, string][] = [

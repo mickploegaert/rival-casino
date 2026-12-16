@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '../Wallet';
 import { api, toUnits } from '@/lib/client';
+import { nextStake, type Adjust } from '@/lib/auto';
 
 /** Shared bet state: wager input, busy flag, error text and a guarded POST to /api/play. */
 export function useBet() {
@@ -54,35 +55,57 @@ export function Proof({ nonce }: { nonce?: number }) {
 
 export const Err = ({ text }: { text: string }) => (text ? <p className="err" role="alert">{text}</p> : null);
 
+type Once = (units?: number) => Promise<{ wager: number; payout: number } | null>;
 /** Auto-bet: repeats a bet until the count runs out, a stop is hit, an error occurs or the player stops. */
 export function useAuto() {
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const [count, setCount] = useState('10');
   const [stopWin, setStopWin] = useState('');
   const [stopLoss, setStopLoss] = useState('');
+  const [onWin, setOnWin] = useState<Adjust>({ mode: 'reset', pct: '0' });
+  const [onLoss, setOnLoss] = useState<Adjust>({ mode: 'reset', pct: '0' });
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(0);
   const stop = useRef(false);
   useEffect(() => () => { stop.current = true; }, []);
 
-  async function run(once: () => Promise<{ wager: number; payout: number } | null>) {
+  async function run(once: Once, base: number, show: (v: string) => void) {
     stop.current = false;
     setRunning(true);
     setDone(0);
     const n = parseInt(count) || Infinity; // 0 or blank = until stopped
     const win = toUnits(stopWin || '0'), loss = toUnits(stopLoss || '0');
-    let profit = 0;
+    let profit = 0, stake = base;
     for (let i = 0; i < n && !stop.current; i++) {
-      const r = await once();
+      show((stake / 100).toFixed(2));
+      const r = await once(stake);
       if (!r) break;
       setDone(i + 1);
       profit += r.payout - r.wager;
       if ((win && profit >= win) || (loss && -profit >= loss)) break;
+      stake = nextStake(base, stake, r.payout > r.wager, onWin, onLoss);
       await new Promise(res => setTimeout(res, 350));
     }
+    show((base / 100).toFixed(2));
     setRunning(false);
   }
-  return { mode, setMode, count, setCount, stopWin, setStopWin, stopLoss, setStopLoss, running, done, run, halt: () => { stop.current = true; } };
+  return { mode, setMode, count, setCount, stopWin, setStopWin, stopLoss, setStopLoss, onWin, setOnWin, onLoss, setOnLoss, running, done, run, halt: () => { stop.current = true; } };
+}
+
+function AdjustField({ id, label, v, set, disabled }: { id: string; label: string; v: Adjust; set: (a: Adjust) => void; disabled: boolean }) {
+  return (
+    <div style={{ gridColumn: '1 / -1' }}>
+      <label htmlFor={id}>{label}</label>
+      <div className="adjust">
+        <div className="seg mini-seg">
+          <button type="button" className={v.mode === 'reset' ? 'on' : ''} aria-pressed={v.mode === 'reset'} disabled={disabled} onClick={() => set({ ...v, mode: 'reset' })}>Reset</button>
+          <button type="button" className={v.mode === 'increase' ? 'on' : ''} aria-pressed={v.mode === 'increase'} disabled={disabled} onClick={() => set({ ...v, mode: 'increase' })}>Increase by</button>
+        </div>
+        <input id={id} inputMode="decimal" aria-label={`${label} percentage`} value={v.pct} disabled={disabled || v.mode === 'reset'} onChange={e => set({ ...v, pct: e.target.value.replace(/[^0-9.]/g, '') })} />
+        <span className="pct">%</span>
+      </div>
+    </div>
+  );
 }
 
 export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
@@ -99,6 +122,8 @@ export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
         <div className="stats">
           <div style={{ gridColumn: '1 / -1' }}><label htmlFor="auto-count">Number of bets (0 = until stopped)</label>
             <input id="auto-count" inputMode="numeric" value={a.count} disabled={a.running} onChange={e => a.setCount(e.target.value.replace(/\D/g, ''))} /></div>
+          <AdjustField id="auto-onwin" label="On win" v={a.onWin} set={a.setOnWin} disabled={a.running} />
+          <AdjustField id="auto-onloss" label="On loss" v={a.onLoss} set={a.setOnLoss} disabled={a.running} />
           <div><label htmlFor="auto-win">Stop on profit</label><input id="auto-win" inputMode="decimal" placeholder="0.00" value={a.stopWin} disabled={a.running} onChange={e => a.setStopWin(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
           <div><label htmlFor="auto-loss">Stop on loss</label><input id="auto-loss" inputMode="decimal" placeholder="0.00" value={a.stopLoss} disabled={a.running} onChange={e => a.setStopLoss(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
         </div>
@@ -108,9 +133,20 @@ export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
 }
 
 /** The main button: one bet in manual mode, start or stop in auto mode. */
-export function BetButton({ a, busy, label, once }: { a: ReturnType<typeof useAuto>; busy: boolean; label: string; once: () => Promise<{ wager: number; payout: number } | null> }) {
-  if (a.mode === 'manual') return <button className="rv-btn big-btn" onClick={once} disabled={busy}>{label}</button>;
+export function BetButton({ a, b, busy, label, once }: { a: ReturnType<typeof useAuto>; b: ReturnType<typeof useBet>; busy: boolean; label: string; once: Once }) {
+  if (a.mode === 'manual') return <button className="rv-btn big-btn" onClick={() => once()} disabled={busy}>{label}</button>;
   return a.running
     ? <button className="rv-btn big-btn ghost" onClick={a.halt}>Stop auto ({a.done})</button>
-    : <button className="rv-btn big-btn" onClick={() => a.run(once)}>Start auto</button>;
+    : <button className="rv-btn big-btn" onClick={() => a.run(once, b.units, b.setWager)}>Start auto</button>;
+}
+
+/** Read-only profit line: what the current bet pays at the shown multiplier. */
+export function ProfitField({ wager, multiplier }: { wager: number; multiplier: number }) {
+  const profit = Math.floor(wager * Math.round(multiplier * 100) / 100) - wager;
+  return (
+    <div>
+      <label htmlFor="profit">Total profit ({multiplier.toFixed(2)}×)</label>
+      <input id="profit" readOnly value={(Math.max(0, profit) / 100).toFixed(2)} className="readonly" />
+    </div>
+  );
 }

@@ -26,7 +26,7 @@ export default function Responsible() {
       <h1>Responsible play</h1>
       <p className="mut" style={{ maxWidth: '62ch' }}>RIVAL is a free prototype with virtual credits that cannot be bought or cashed out. Habits still matter. If play stops being fun, step away.</p>
       <div className="cards">
-        <div className="panel">
+        <div className="panel" id="breaks">
           <h3>Take a break</h3>
           {me?.pausedUntil ? <p>You are on a break until <b>{new Date(me.pausedUntil).toLocaleString()}</b>. Betting is blocked until then, and the break cannot be shortened.</p> : <>
             <p className="mut">Blocks every bet on your account. A break cannot be shortened once started.</p>

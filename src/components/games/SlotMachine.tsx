@@ -69,11 +69,11 @@ export default function SlotMachine({ id }: { id: SlotId }) {
     }
   }
 
-  async function play() {
+  async function play(units = b.units) {
     sfx.click();
     setWin(null);
     setBanner('');
-    const r = await b.send<Res>({ game: id, wager: b.units });
+    const r = await b.send<Res>({ game: id, wager: units });
     if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
@@ -99,7 +99,7 @@ export default function SlotMachine({ id }: { id: SlotId }) {
     setBanner('');
     setWin(r.multiplier);
     r.multiplier >= 1 ? sfx.win() : r.multiplier > 0 ? sfx.click() : null;
-    return { wager: b.units, payout: r.payout };
+    return { wager: units, payout: r.payout };
   }
 
   const busy = b.busy || anim;
@@ -110,7 +110,7 @@ export default function SlotMachine({ id }: { id: SlotId }) {
       <div className="controls">
         <AutoFields a={a} />
         <WagerInput wager={b.wager} setWager={b.setWager} disabled={a.running} />
-        <BetButton a={a} busy={busy} label="Spin" once={play} />
+        <BetButton a={a} b={b} busy={busy} label="Spin" once={play} />
         <Err text={b.err} />
         <p className={`result-note ${win ? 'win-text' : 'mut'}`}>{win === null ? INFO[id] : win > 0 ? `Won ${x(win)} · ${fmt(last!.payout)}` : 'No win this time.'}</p>
         <details className="paytable" onToggle={e => setPayOpen(e.currentTarget.open)}>

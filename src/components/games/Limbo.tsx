@@ -16,9 +16,9 @@ export default function Limbo() {
   const raf = useRef(0);
   const t = Math.max(1.01, parseFloat(target) || 1.01);
 
-  async function go() {
+  async function go(units = b.units) {
     sfx.click();
-    const r = await b.send<Res>({ game: 'limbo', wager: b.units, target: t });
+    const r = await b.send<Res>({ game: 'limbo', wager: units, target: t });
     if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
@@ -33,7 +33,7 @@ export default function Limbo() {
       else { setShown(r.result); setSettled(true); b.wallet.release(r.payout); r.win ? sfx.win() : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
-    return { wager: b.units, payout: r.payout };
+    return { wager: units, payout: r.payout };
   }
 
   return (
@@ -50,7 +50,7 @@ export default function Limbo() {
           <Stat label="Win chance" value={`${(99 / t).toFixed(2)}%`} />
           <Stat label="Payout on win" value={x(t)} />
         </div>
-        <BetButton a={a} busy={b.busy} label="Bet" once={go} />
+        <BetButton a={a} b={b} busy={b.busy} label="Bet" once={go} />
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>

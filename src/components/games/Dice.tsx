@@ -14,16 +14,16 @@ export default function Dice() {
   const [settled, setSettled] = useState(true);
   const mult = Math.floor((99 / (100 - target)) * 100 + 1e-9) / 100;
 
-  async function roll() {
+  async function roll(units = b.units) {
     sfx.click();
-    const r = await b.send<Res>({ game: 'dice', wager: b.units, target });
+    const r = await b.send<Res>({ game: 'dice', wager: units, target });
     if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
     setRes(r);
     setSettled(false);
     setTimeout(() => { b.wallet.release(r.payout); setSettled(true); r.win ? sfx.win() : sfx.lose(); }, 450);
-    return { wager: b.units, payout: r.payout };
+    return { wager: units, payout: r.payout };
   }
 
   return (
@@ -39,7 +39,7 @@ export default function Dice() {
           <Stat label="Multiplier" value={x(mult)} />
           <Stat label="Win chance" value={`${(100 - target).toFixed(2)}%`} />
         </div>
-        <BetButton a={a} busy={b.busy} label="Roll" once={roll} />
+        <BetButton a={a} b={b} busy={b.busy} label="Roll" once={roll} />
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>

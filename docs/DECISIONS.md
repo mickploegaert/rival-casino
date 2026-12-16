@@ -71,3 +71,15 @@ Each entry: the decision, why, and what would change it. Newest last.
 - Studio slots (Pragmatic Play, Nolimit City and others) are their property and are only licensed to licensed operators; embedding them without an agreement is not allowed. RIVAL therefore has its own three slots, drawn in SVG, with no studio's names or art.
 - Outcomes come from the same seeds as the Originals: `floatStream` gives as many numbers as a spin needs, so every spin can be replayed on the fairness page.
 - Pay tables are scaled to a 96.5% return, measured over 2 million spins (`node --experimental-strip-types src/games/slots.tune.mjs`); the test suite checks each slot stays between 90% and 102% over 150,000 seeded spins. Wins are capped (5,000×, 2,500×, 1,000×).
+
+## 13. Live chat with moderation
+
+- Signed-in players only; a player on a break cannot post. Messages are stored in SQLite (`chat`, `chat_reports`), polled every 2.5 seconds; no websockets needed at this size.
+- Moderation, all enforced on the server: a word filter that masks blocked words and strips links, 200 characters, slow mode (one message per 3 seconds), a rate limit of 5 requests per 10 seconds, and reports: three different players reporting a message hides it for everyone.
+- The online count is browsers that polled chat in the last 30 seconds. "N playing" is players who bet in that game in the last 10 minutes. No padded numbers.
+
+## 14. Layout and game page template
+
+- Top bar across the page (logo, section links, wallet, chat toggle, Login/Register), a rounded nav pill on the left, chat on the right (a drawer below 1100px). Desktop first; the phone layout is basic.
+- Every game uses one template: the game card with a bottom bar (settings, session stats, fullscreen, Fairness modal), then an info block with the real RTP and house edge, "Games for you" and a bet table (My bets, All bets, High rollers, Race leaderboard).
+- Compliance placeholders live in `src/lib/compliance.ts` (licence text, blocked countries) and `src/proxy.ts` (the geo-blocking hook). The licence text says plainly that RIVAL has no licence.
