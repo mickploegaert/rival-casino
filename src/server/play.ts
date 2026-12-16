@@ -4,9 +4,10 @@ import { db, tx, UserError } from './db.ts';
 import { ledger, takeSeeds, assertCanPlay } from './account.ts';
 import * as fair from '../games/fair.ts';
 import { PLINKO_ROWS, PLINKO_RISKS, type Risk } from '../games/plinko-table.ts';
+import { spin, SLOT_IDS, type SlotId } from '../games/slots.ts';
 
-export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash'] as const;
-export type Game = (typeof GAMES)[number];
+export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', ...SLOT_IDS] as const;
+export type Game = (typeof GAMES)[number] | SlotId;
 type Body = Record<string, unknown>;
 export type Proof = { hash: string; clientSeed: string; nonce: number };
 type Round = { id: number; user_id: number; game: Game; wager: number; state: string; seed_hash: string; client_seed: string; nonce: number };
@@ -53,6 +54,12 @@ function instant(userId: number, game: Game, b: Body) {
     if (game === 'dice') { const r = fair.dice(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, roll: r.roll }, p) }; }
     if (game === 'limbo') { const r = fair.limbo(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, result: r.result }, p) }; }
     if (game === 'plinko') { const r = fair.plinko(s, rows, risk); return { ...r, ...recordBet(userId, game, wager, r.multiplier, { rows, risk, bucket: r.bucket }, p) }; }
+    if (SLOT_IDS.includes(game as SlotId)) {
+      const it = fair.floatStream(s);
+      const r = spin(game as SlotId, () => it.next().value);
+      const feature = r.kind === 'lines' ? r.free.length : r.steps.length - 1;
+      return { ...r, ...recordBet(userId, game, wager, r.multiplier, { feature }, p) };
+    }
     const r = fair.duel(s);
     return { ...r, ...recordBet(userId, game, wager, r.multiplier, { you: r.you, rival: r.rival }, p) };
   });
@@ -125,7 +132,7 @@ function step(userId: number, game: 'mines' | 'towers', action: string, b: Body)
 
 export function play(userId: number, b: Body, now = Date.now()) {
   const game = b.game as Game;
-  if (game === 'dice' || game === 'limbo' || game === 'plinko' || game === 'duel') return instant(userId, game, b);
+  if (game === 'dice' || game === 'limbo' || game === 'plinko' || game === 'duel' || SLOT_IDS.includes(game as SlotId)) return instant(userId, game, b);
   if (game !== 'mines' && game !== 'towers') throw new UserError('Unknown game');
   return b.action === 'start' ? start(userId, game, b, now) : step(userId, game, String(b.action), b);
 }

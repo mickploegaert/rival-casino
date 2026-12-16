@@ -10,8 +10,8 @@ RIVAL is built as a **virtual-credit prototype**. Credits have no cash value: th
 | 3. Backend | Ledger, bet API, seed rotation, rate limits | Bets settled atomically on the server | Done (SQLite, decision 7) |
 | 4. Originals v1 | Dice, Limbo, Mines, Plinko, Towers, Crash | Playable with animation, sound, verify screen | Done: shared multiplayer Crash, Plinko 8/12/16 rows × 3 risks, Towers 3 difficulties, auto-bet |
 | 5. New Originals | Games only RIVAL has | One concept played by testers | Done: player-versus-player Rival Duel and the Ladder race |
-| 6. Provider sandbox | Third-party slots through an adapter | A signed provider or aggregator agreement | Blocked: needs a commercial agreement and a licence |
-| 7. Hardening and launch | Security, deployment, monitoring | Public virtual-credit beta | Partly: passwords, sessions, breaks, rate limits, CI, Dockerfile. Open: hosting, HTTPS, monitoring, load test |
+| 6. Slots | Slot games in the lobby | Playable slots with a measured return | Done: three RIVAL slots of our own (Rival Kingdoms, Crossed Blades, Neon Sevens), 96.5% return. Licensed studio slots (Pragmatic Play, Nolimit City) are not possible without a licence and a signed agreement |
+| 7. Hardening | Security, tests, a way to run it | Runs locally with one command | Done for a local demo: passwords, sessions, breaks, rate limits, CI, Dockerfile. The site is not going online (owner's decision, December 2026) |
 
 Security, tests and CI are part of every phase, not only phase 7.
 
@@ -36,7 +36,5 @@ Note: selling virtual credits for money, or letting them convert to prizes, can 
 
 ## Open work, in order
 
-1. Pick a host and put the Docker image online behind HTTPS with a persistent volume (decision 7). Add uptime and error monitoring.
-2. Load-test the shared Crash loop and the duel lobby; move rate limits and login throttling to the database before running more than one server.
-3. Split, the third concept, if testers ask for more Originals.
-4. Phase 6 only after a licence and a signed agreement.
+1. Split, the third concept, if more Originals are wanted.
+2. More slot features (buy-in bonus, more paylines) if the three slots are played a lot.

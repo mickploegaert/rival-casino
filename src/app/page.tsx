@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { GameRow } from '@/components/GameRow';
+import { ORIGINALS, SLOT_GAMES } from '@/lib/games';
 import { BetsBoard, OpenDuels } from '@/components/Live';
 import { Icon } from '@/components/icons';
 
@@ -25,17 +26,12 @@ export default function Lobby() {
         <div><Icon name="care" size={24} /><span><b>Free to play</b>Virtual credits with no cash value. 18+.</span></div>
       </div>
 
-      <GameRow />
+      <GameRow title="RIVAL Originals" icon="lobby" games={ORIGINALS} />
 
       <div className="section-head"><h2><Icon name="duel" size={22} />Open duels</h2><Link href="/games/duel" className="mut small">All duels</Link></div>
       <OpenDuels />
 
-      <div className="section-head"><h2><Icon name="slots" size={22} />Slots</h2></div>
-      <div className="game-row">
-        {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className="locked"><div><Icon name="slots" size={26} />{i === 0 ? 'Licensed studios arrive after licensing' : 'Coming later'}</div></div>
-        ))}
-      </div>
+      <GameRow title="RIVAL Slots" icon="slots" games={SLOT_GAMES} />
 
       <div className="section-head"><h2><Icon name="bets" size={22} />Live</h2></div>
       <BetsBoard />

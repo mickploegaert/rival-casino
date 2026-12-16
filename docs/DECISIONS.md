@@ -65,3 +65,9 @@ Each entry: the decision, why, and what would change it. Newest last.
 - Left sidebar (collapsible; a drawer plus a bottom bar on phones), top bar with the wallet in the middle, lobby rows that scroll sideways, a live bets board with tabs.
 - The illustrated background (`public/background.png`, served as `background.webp`) sits behind the top of every page and fades into the page colour: fully on the lobby, dimmed on other pages.
 - No layout, images or code were copied from any other site; they could not even be loaded from this network.
+
+## 12. Slots are RIVAL's own, not studio games
+
+- Studio slots (Pragmatic Play, Nolimit City and others) are their property and are only licensed to licensed operators; embedding them without an agreement is not allowed. RIVAL therefore has its own three slots, drawn in SVG, with no studio's names or art.
+- Outcomes come from the same seeds as the Originals: `floatStream` gives as many numbers as a spin needs, so every spin can be replayed on the fairness page.
+- Pay tables are scaled to a 96.5% return, measured over 2 million spins (`node --experimental-strip-types src/games/slots.tune.mjs`); the test suite checks each slot stays between 90% and 102% over 150,000 seeded spins. Wins are capped (5,000×, 2,500×, 1,000×).

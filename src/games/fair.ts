@@ -10,18 +10,20 @@ export type Seeds = { serverSeed: string; clientSeed: string; nonce: number };
 export const newServerSeed = () => randomBytes(32).toString('hex');
 export const hashSeed = (serverSeed: string) => createHash('sha256').update(serverSeed).digest('hex');
 
-/** `count` floats in [0, 1): 4 bytes each, 8 per HMAC round. */
-export function floats({ serverSeed, clientSeed, nonce }: Seeds, count: number): number[] {
-  const out: number[] = [];
-  for (let round = 0; out.length < count; round++) {
+/** Endless floats in [0, 1): 4 bytes each, 8 per HMAC round. Slots draw as many as they need. */
+export function* floatStream({ serverSeed, clientSeed, nonce }: Seeds): Generator<number, never> {
+  for (let round = 0; ; round++) {
     const h = createHmac('sha256', serverSeed).update(`${clientSeed}:${nonce}:${round}`).digest();
-    for (let i = 0; i < 32 && out.length < count; i += 4)
-      out.push(h[i] / 256 + h[i + 1] / 256 ** 2 + h[i + 2] / 256 ** 3 + h[i + 3] / 256 ** 4);
+    for (let i = 0; i < 32; i += 4) yield h[i] / 256 + h[i + 1] / 256 ** 2 + h[i + 2] / 256 ** 3 + h[i + 3] / 256 ** 4;
   }
-  return out;
 }
 
-// Epsilon absorbs float error (0.99 * 16/9 = 1.7599999...) so exact cents are not rounded down.
+/** The first `count` floats of the stream. */
+export function floats(s: Seeds, count: number): number[] {
+  const it = floatStream(s);
+  return Array.from({ length: count }, () => it.next().value);
+}
+
 const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
 
 /** Dice: roll 0.00–100.00. Player wins if roll > target ("over"). */

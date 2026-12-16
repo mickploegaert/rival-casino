@@ -16,7 +16,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
       <div className="game-title">
         <img src="/brand/rival-mark.svg" alt="" width={22} height={24} />
         <h1>{g.name}</h1>
-        <span className="mut small">RIVAL Original · 99% RTP</span>
+        <span className="mut small">RIVAL {g.kind === 'slot' ? 'Slot' : 'Original'} · {g.rtp}% RTP</span>
       </div>
       <GameView slug={g.slug} />
     </div>

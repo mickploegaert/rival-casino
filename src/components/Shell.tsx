@@ -6,7 +6,7 @@ import { useWallet } from './Wallet';
 import { Icon } from './icons';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
-import { GAMES } from '@/lib/games';
+import { ORIGINALS, SLOT_GAMES } from '@/lib/games';
 
 const MORE = [['/race', 'Ladder race', 'race'], ['/fairness', 'Fairness', 'fair'], ['/history', 'My bets', 'bets'], ['/responsible', 'Responsible play', 'care']] as const;
 
@@ -36,7 +36,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="side-nav">
           {link('/', 'Lobby', 'lobby')}
           <p className="side-title">Originals</p>
-          {GAMES.map(g => link(`/games/${g.slug}`, g.name, g.slug === 'duel' ? 'duel' : g.slug))}
+          {ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}
+          <p className="side-title">Slots</p>
+          {SLOT_GAMES.map(g => link(`/games/${g.slug}`, g.name, 'slots'))}
           <p className="side-title">More</p>
           {MORE.map(([h, l, i]) => link(h, l, i))}
         </nav>
@@ -50,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <footer className="site-foot">
           <div className="foot-grid">
             <div><img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" height={16} /><p>Play. Compete. Repeat.</p></div>
-            <div><b>Originals</b>{GAMES.slice(0, 4).map(g => <Link key={g.slug} href={`/games/${g.slug}`}>{g.name}</Link>)}</div>
+            <div><b>Originals</b>{ORIGINALS.slice(0, 4).map(g => <Link key={g.slug} href={`/games/${g.slug}`}>{g.name}</Link>)}</div>
             <div><b>Platform</b><Link href="/race">Ladder race</Link><Link href="/fairness">Provably fair</Link><Link href="/history">My bets</Link></div>
             <div><b>Play safe</b><Link href="/responsible">Responsible play</Link><span>18+ only</span></div>
           </div>

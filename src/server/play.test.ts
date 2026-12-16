@@ -148,3 +148,15 @@ test('refill only when low', () => {
   db.prepare('UPDATE users SET balance = 0 WHERE id = ?').run(u.id);
   assert.throws(() => refill(u.id), /10 minutes/);
 });
+
+test('slots settle through the ledger and reproduce from the revealed seed', async () => {
+  const { spin } = await import('../games/slots.ts');
+  const u = user('romeo');
+  const r = play(u.id, { game: 'kingdoms', wager: 1000 }) as { multiplier: number; payout: number; balance: number };
+  assert.equal(r.balance, START_BALANCE - 1000 + r.payout);
+  rotateSeeds(u.id, 'z');
+  const [old] = revealedSeeds(u.id) as { seed: string }[];
+  const it = fair.floatStream({ serverSeed: old.seed, clientSeed: u.client_seed, nonce: 0 });
+  assert.equal(spin('kingdoms', () => it.next().value).multiplier, r.multiplier);
+  assert.throws(() => play(u.id, { game: 'nope', wager: 100 }), /Unknown/);
+});
