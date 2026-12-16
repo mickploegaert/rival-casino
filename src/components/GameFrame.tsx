@@ -9,6 +9,7 @@ import { useStats } from './Stats';
 import { api, fmt } from '@/lib/client';
 import { GAMES, gameBySlug } from '@/lib/games';
 import { isMuted, setMuted } from '@/lib/sound';
+import { getFavs, toggleFav } from '@/lib/favorites';
 
 type Mine = { game: string; wager: number; payout: number };
 
@@ -90,10 +91,8 @@ export function GameFrame({ slug }: { slug: string }) {
 
 function Follow({ slug }: { slug: string }) {
   const [on, setOn] = useState(false);
-  const key = `rival-fav-${slug}`;
-  useEffect(() => { try { setOn(localStorage.getItem(key) === '1'); } catch {} }, [key]);
-  const toggle = () => setOn(v => { try { localStorage.setItem(key, v ? '0' : '1'); } catch {} return !v; });
-  return <button type="button" className={`follow ${on ? 'on' : ''}`} aria-pressed={on} onClick={toggle}><Icon name="star" size={16} />{on ? 'Favourite' : 'Add to favourites'}</button>;
+  useEffect(() => setOn(getFavs().includes(slug)), [slug]);
+  return <button type="button" className={`follow ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setOn(toggleFav(slug))}><Icon name="star" size={16} />{on ? 'Favourite' : 'Add to favourites'}</button>;
 }
 
 function Settings() {

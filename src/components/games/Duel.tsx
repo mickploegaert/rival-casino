@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBet, WagerInput, Stat, Proof, Err } from './kit';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 
 type Res = { you: number; rival: number; multiplier: number; payout: number; balance: number; nonce: number };
 
@@ -30,7 +31,7 @@ function HouseDuel() {
       setShown([r.you * e, r.rival * e]);
       if (now - lastTick > 70) { sfx.tick(); lastTick = now; }
       if (p < 1) raf.current = requestAnimationFrame(step);
-      else { setSettled(true); b.wallet.release(r.payout); r.multiplier > 1 ? sfx.win() : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
+      else { setSettled(true); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
   }

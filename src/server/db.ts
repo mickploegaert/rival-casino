@@ -116,7 +116,14 @@ CREATE INDEX IF NOT EXISTS bets_recent ON bets(created_at);`;
 const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'password_hash', 'TEXT'],
   ['users', 'paused_until', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'wagered', 'INTEGER NOT NULL DEFAULT 0'], // total units staked, for levels
+  ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
+  ['chat', 'meta', 'TEXT'],
 ];
+// Fills a newly added column from existing data, once.
+const BACKFILL: Record<string, string> = {
+  'users.wagered': 'UPDATE users SET wagered = (SELECT COALESCE(SUM(wager), 0) FROM bets WHERE bets.user_id = users.id)',
+};
 
 function open() {
   const path = process.env.RIVAL_DB ?? 'data/rival.db';
@@ -125,7 +132,10 @@ function open() {
   db.exec(SCHEMA);
   for (const [table, col, type] of ADDED_COLUMNS) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    if (!cols.some(c => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+    if (!cols.some(c => c.name === col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+      if (BACKFILL[`${table}.${col}`]) db.exec(BACKFILL[`${table}.${col}`]);
+    }
   }
   return db;
 }

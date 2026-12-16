@@ -1,5 +1,7 @@
 // Public chat with moderation: signed-in only, word filter, slow mode, reports hide a message.
 import { db, tx, UserError } from './db.ts';
+import { ledger } from './account.ts';
+import { levelOf } from '../lib/levels.ts';
 
 export const SLOW_MODE_MS = 3000;
 export const MAX_LEN = 200;
@@ -7,19 +9,69 @@ export const REPORTS_TO_HIDE = 3;
 export const ANNOUNCEMENT = 'Welcome to RIVAL. Virtual credits only, be kind, no links. 18+.';
 
 // shortcut: a short fixed list; move to a managed list (and add Dutch/other languages) before opening chat widely.
-const BLOCKED = ['fuck', 'shit', 'cunt', 'bitch', 'nigger', 'faggot', 'retard', 'kanker', 'kut', 'tering', 'hoer'];
-const WORDS = new RegExp(`\\b(${BLOCKED.join('|')})\\w*`, 'gi');
+const BLOCKED = ['fuck', 'shit', 'cunt', 'bitch', 'nigger', 'nigga', 'faggot', 'retard', 'kanker', 'kut', 'tering', 'hoer'];
+// Each letter may repeat or be swapped for a look-alike, so "niggaaaa" and "f*u*c*k" are caught too.
+const LOOK: Record<string, string> = { a: '[a@4]', e: '[e3]', i: '[i1!l]', o: '[o0]', s: '[s$5]', g: '[g9]', t: '[t7]' };
+const WORDS = new RegExp(`\\b(${BLOCKED.map(w => [...w].map(c => `${LOOK[c] ?? c}+`).join('[\\W_]*')).join('|')})\\w*`, 'gi');
 const LINKS = /\b(https?:\/\/|www\.)\S+|\b\S+\.(com|net|org|io|gg|nl|xyz)\b/gi;
 
 export const clean = (t: string) => t.replace(WORDS, m => '*'.repeat(m.length)).replace(LINKS, '[link removed]');
 
-type Msg = { id: number; name: string; text: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+type Row = { id: number; name: string; text: string; kind: string; meta: string | null; wagered: number; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+export type Msg = Omit<Row, 'meta' | 'wagered'> & { meta: Record<string, unknown> | null; level: number; color: string };
 
 export function messages(after = 0): Msg[] {
-  return (db.prepare(`SELECT c.id, u.name, c.text, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
+  const rows = db.prepare(`SELECT c.id, u.name, c.text, c.kind, c.meta, u.wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
     FROM chat c JOIN users u ON u.id = c.user_id
     LEFT JOIN chat r ON r.id = c.reply_to AND r.hidden = 0 LEFT JOIN users ru ON ru.id = r.user_id
-    WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Msg[]).reverse();
+    WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];
+  return rows.reverse().map(({ meta, wagered, ...m }) => { const l = levelOf(wagered); return { ...m, text: clean(m.text), reply_text: m.reply_text && clean(m.reply_text), meta: meta ? JSON.parse(meta) : null, level: l.level, color: l.color }; }); // re-filter: the word list grows
+}
+
+// Big wins go into the chat feed as ticker lines.
+export const BIG_WIN = { multiplier: 10, payout: 5_000 }; // 10× or more, paying at least 50 credits
+export function announceWin(userId: number, game: string, wager: number, payout: number, multiplier: number) {
+  if (multiplier < BIG_WIN.multiplier || payout < BIG_WIN.payout) return;
+  db.prepare("INSERT INTO chat (user_id, text, kind, meta, created_at) VALUES (?, '', 'win', ?, ?)")
+    .run(userId, JSON.stringify({ game, wager, payout, multiplier }), Date.now());
+}
+
+const userByName = (name: string) => db.prepare('SELECT id, name FROM users WHERE name = ?').get(name) as { id: number; name: string } | undefined;
+const credits = (v: unknown, min: number, max: number) => {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new UserError(`Amount must be ${min.toLocaleString('en')}–${max.toLocaleString('en')} credits`);
+  return Math.round(v * 100);
+};
+
+/** Sends play money to another player and says so in chat. */
+export function tip(userId: number, toName: unknown, amount: unknown, now = Date.now()) {
+  const units = credits(amount, 1, 1_000_000);
+  return tx(() => {
+    const to = userByName(String(toName ?? '').replace(/^@/, '').trim());
+    if (!to) throw new UserError('No player with that name');
+    if (to.id === userId) throw new UserError('You cannot tip yourself');
+    ledger(userId, -units, `tip to ${to.name}`);
+    ledger(to.id, units, 'tip received');
+    db.prepare("INSERT INTO chat (user_id, text, kind, meta, created_at) VALUES (?, '', 'tip', ?, ?)").run(userId, JSON.stringify({ to: to.name, amount: units }), now);
+    return { balance: (db.prepare('SELECT balance FROM users WHERE id = ?').get(userId) as { balance: number }).balance };
+  });
+}
+
+export const RAIN = { windowMs: 15 * 60_000, maxPeople: 25 };
+
+/** Splits play money equally between players who chatted in the last 15 minutes (not the sender). */
+export function rain(userId: number, amount: unknown, now = Date.now()) {
+  const units = credits(amount, 10, 1_000_000);
+  return tx(() => {
+    const people = db.prepare(`SELECT DISTINCT user_id FROM chat WHERE kind = 'msg' AND hidden = 0 AND created_at > ? AND user_id != ?
+      ORDER BY created_at DESC LIMIT ?`).all(now - RAIN.windowMs, userId, RAIN.maxPeople) as { user_id: number }[];
+    if (!people.length) throw new UserError('Nobody else has chatted in the last 15 minutes');
+    const each = Math.floor(units / people.length);
+    if (each < 1) throw new UserError('Too little to split');
+    ledger(userId, -each * people.length, 'rain');
+    for (const p of people) ledger(p.user_id, each, 'rain received');
+    db.prepare("INSERT INTO chat (user_id, text, kind, meta, created_at) VALUES (?, '', 'rain', ?, ?)").run(userId, JSON.stringify({ amount: each * people.length, each, people: people.length }), now);
+    return { balance: (db.prepare('SELECT balance FROM users WHERE id = ?').get(userId) as { balance: number }).balance, each, people: people.length };
+  });
 }
 
 export function hiddenSince(ids: number[]) {
@@ -33,9 +85,9 @@ export function post(userId: number, raw: unknown, replyTo: unknown, now = Date.
   if (text.length > MAX_LEN) throw new UserError(`Keep it under ${MAX_LEN} characters`);
   const reply = Number.isInteger(replyTo) ? (replyTo as number) : null;
   return tx(() => {
-    const last = db.prepare('SELECT MAX(created_at) AS t FROM chat WHERE user_id = ?').get(userId) as { t: number | null };
+    const last = db.prepare("SELECT MAX(created_at) AS t FROM chat WHERE user_id = ? AND kind = 'msg'").get(userId) as { t: number | null };
     if (last.t && now - last.t < SLOW_MODE_MS) throw new UserError(`Slow mode: one message every ${SLOW_MODE_MS / 1000} seconds`);
-    if (reply && !db.prepare('SELECT 1 FROM chat WHERE id = ? AND hidden = 0').get(reply)) throw new UserError('That message is gone');
+    if (reply && !db.prepare("SELECT 1 FROM chat WHERE id = ? AND hidden = 0 AND kind = 'msg'").get(reply)) throw new UserError('That message is gone');
     const r = db.prepare('INSERT INTO chat (user_id, text, reply_to, created_at) VALUES (?, ?, ?, ?)').run(userId, text, reply, now);
     return { id: Number(r.lastInsertRowid) };
   });
@@ -45,7 +97,7 @@ export function post(userId: number, raw: unknown, replyTo: unknown, now = Date.
 export function report(userId: number, messageId: unknown) {
   if (!Number.isInteger(messageId)) throw new UserError('Unknown message');
   return tx(() => {
-    const m = db.prepare('SELECT user_id FROM chat WHERE id = ?').get(messageId as number) as { user_id: number } | undefined;
+    const m = db.prepare("SELECT user_id FROM chat WHERE id = ? AND kind = 'msg'").get(messageId as number) as { user_id: number } | undefined;
     if (!m) throw new UserError('Unknown message');
     if (m.user_id === userId) throw new UserError('You cannot report your own message');
     db.prepare('INSERT OR IGNORE INTO chat_reports (message_id, user_id) VALUES (?, ?)').run(messageId as number, userId);

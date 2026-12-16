@@ -39,3 +39,9 @@ npx tsc --noEmit   # types
 ```
 
 CI runs both plus a production build on every push.
+
+## Swapping things
+
+- **Hero artwork:** replace `public/background.png`, then make the smaller files the home page loads: `background.webp`/`.avif` (full size) and `background-960.webp`/`.avif` (960 px wide). Any image tool works; the build used Pillow. While the image loads, a purple gradient shows instead.
+- **Slot data source:** `src/server/slotslaunch.ts` loads the catalogue and signs iframe URLs. Put the keys in `.env.local` (`SLOTSLAUNCH_API_KEY`, `SLOTSLAUNCH_API_SECRET`, `SLOTSLAUNCH_DOMAIN`). To use another feed, return the same `{ id, name, provider, thumb }` objects from `games()` and a URL from `iframeUrl()`. Pinned titles are in `FEATURED_SLOTS` in `src/components/SlotLobby.tsx`.
+- **Blackjack deck and table:** card faces and the back are in `src/components/games/blackjack/CardArt.tsx` (suit colours in `SUIT_COLORS`, the logo on the back is `/brand/rival-mark.svg`). Table colours and animation timing are the `.bj-*` rules in `src/app/globals.css`. Rules and side-bet pay tables are in `src/games/blackjack.ts`; change `RTP` there too (the tests check it).

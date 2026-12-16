@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 import { plinkoTable, PLINKO_ROWS, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
 
 const W = 400, TOP = 26, HOP = 120;
@@ -53,6 +54,7 @@ export default function Plinko() {
       setLit(ball.res.bucket);
       setLast(ball.res);
       ball.res.multiplier >= 1 ? sfx.win() : sfx.lose();
+      showWin('plinko', ball.res.multiplier, ball.res.payout);
     }
     setNow(t);
     raf.current = balls.current.length ? requestAnimationFrame(tick) : 0;

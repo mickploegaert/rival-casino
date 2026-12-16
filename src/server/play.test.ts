@@ -141,13 +141,11 @@ test('rotating seeds reveals the old one, which reproduces past results', () => 
   assert.equal(fair.dice({ serverSeed: old.seed, clientSeed: u.client_seed, nonce: 0 }, 50).roll, bet.roll);
 });
 
-test('refill only when low', () => {
+test('refill adds 10,000 credits every time, through the ledger', () => {
   const u = user('golf');
-  assert.throws(() => refill(u.id), /below 100/);
-  db.prepare('UPDATE users SET balance = 0 WHERE id = ?').run(u.id);
-  assert.equal(refill(u.id), START_BALANCE);
-  db.prepare('UPDATE users SET balance = 0 WHERE id = ?').run(u.id);
-  assert.throws(() => refill(u.id), /10 minutes/);
+  assert.equal(refill(u.id), START_BALANCE * 2);
+  assert.equal(refill(u.id), START_BALANCE * 3);
+  assert.equal(ledgerSum(u.id), bal(u.id));
 });
 
 test('chat: filter, slow mode, replies and reports', async () => {
@@ -179,10 +177,11 @@ test('blackjack: stake, double charges extra, settles once, deck reproducible fr
   assert.throws(() => play(u.id, { game: 'blackjack', action: 'start', wager: 1000 }), /open hand/);
   assert.throws(() => play(u.id, { game: 'blackjack', action: 'fold' }), /Unknown action/);
   for (let rounds = 0; rounds < 40; rounds++) {
-    if (rounds) r = play(u.id, { game: 'blackjack', action: 'start', wager: 1000 });
+    if (rounds) r = play(u.id, { game: 'blackjack', action: 'start', wager: 1000, pair: rounds % 2 ? 100 : 0, trio: 100 });
     while (!r.done) {
       const h = r.hands[r.active];
-      r = play(u.id, { game: 'blackjack', action: r.canDouble && h.total === 11 ? 'double' : h.total < 17 ? 'hit' : 'stand' });
+      r = play(u.id, { game: 'blackjack', action: r.insurance === 'offer' ? 'insure' : r.canSurrender && h.total === 16 ? 'surrender'
+        : r.canSplit ? 'split' : r.canDouble && h.total === 11 ? 'double' : h.total < 17 ? 'hit' : 'stand' });
     }
     assert.equal(r.over, true);
     assert.equal(r.balance, bal(u.id));
@@ -193,5 +192,53 @@ test('blackjack: stake, double charges extra, settles once, deck reproducible fr
   const [old] = revealedSeeds(u.id) as { seed: string }[];
   const deck = fair.blackjackDeck({ serverSeed: old.seed, clientSeed: u.client_seed, nonce: first.nonce });
   const d = JSON.parse(first.detail);
-  assert.deepEqual([d.player[0][0], d.dealer[0], d.player[0][1], d.dealer[1]], deck.slice(0, 4));
+  assert.deepEqual([d.player[0][0], d.dealer[0], d.dealer[1]], [deck[0], deck[1], deck[3]]); // a split moves your second card to hand 2
+});
+
+test('tips and rain move play money through the ledger and show in chat', async () => {
+  const chat = await import('./chat.ts');
+  const [a, b, c, d] = ['tip_a', 'tip_b', 'tip_c', 'tip_d'].map(user);
+  const t = Date.now();
+  assert.throws(() => chat.tip(a.id, 'tip_a', 10), /yourself/);
+  assert.throws(() => chat.tip(a.id, 'nobody_here', 10), /No player/);
+  assert.throws(() => chat.tip(a.id, 'tip_b', 0), /Amount/);
+  assert.throws(() => chat.tip(a.id, 'tip_b', START_BALANCE), /Not enough/);
+  chat.tip(a.id, '@tip_b', 25.5);
+  assert.equal(bal(a.id), START_BALANCE - 2550);
+  assert.equal(bal(b.id), START_BALANCE + 2550);
+  // Rain only reaches people who chatted recently; d stays silent.
+  chat.post(b.id, 'hi', null, t); chat.post(c.id, 'hey', null, t);
+  const r = chat.rain(a.id, 100, t + 1000);
+  assert.equal(r.people, 2); assert.equal(r.each, 5000);
+  assert.equal(bal(c.id), START_BALANCE + 5000);
+  assert.equal(bal(d.id), START_BALANCE);
+  for (const u of [a, b, c, d]) assert.equal(ledgerSum(u.id), bal(u.id));
+  const kinds = chat.messages().map(m => m.kind);
+  assert.ok(kinds.includes('tip') && kinds.includes('rain'));
+  assert.throws(() => chat.report(b.id, chat.messages().find(m => m.kind === 'tip')!.id), /Unknown/); // system lines cannot be reported
+});
+
+test('big wins reach the chat feed; wagered and stats add up', async () => {
+  const chat = await import('./chat.ts');
+  const { playerStats } = await import('./play.ts');
+  const u = user('bigwinner');
+  let big = 0;
+  for (let i = 0; i < 300; i++) {
+    const r = play(u.id, { game: 'limbo', wager: 1000, target: 12 }) as { multiplier: number };
+    if (r.multiplier >= 10) big++;
+  }
+  const wins = chat.messages().filter(m => m.kind === 'win' && m.name === 'bigwinner');
+  assert.equal(wins.length, Math.min(big, 50));
+  if (wins.length) assert.equal((wins[0].meta as { game: string }).game, 'limbo');
+  const s = playerStats(u.id) as unknown as { totals: { bets: number; wagered: number; paid: number }; games: { game: string }[] };
+  assert.equal(s.totals.bets, 300);
+  assert.equal(s.totals.wagered, 300_000);
+  assert.equal((db.prepare('SELECT wagered FROM users WHERE id = ?').get(u.id) as { wagered: number }).wagered, 300_000);
+  assert.equal(bal(u.id), START_BALANCE - 300_000 + s.totals.paid);
+});
+
+test('chat word filter catches stretched and look-alike spellings', async () => {
+  const { clean } = await import('./chat.ts');
+  for (const w of ['niggaaaa', 'N1GGA', 'f.u.c.k', 'sh1t']) assert.ok(!/[a-z0-9]{3}/i.test(clean(w).replace(/\*/g, '')), w);
+  assert.equal(clean('good game'), 'good game');
 });

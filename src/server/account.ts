@@ -3,13 +3,11 @@ import { db, tx, UserError } from './db.ts';
 import { newServerSeed, hashSeed } from '../games/fair.ts';
 
 export const START_BALANCE = 1_000_000; // 10,000.00 credits
-export const REFILL_BELOW = 10_000; // 100.00 credits
-const REFILL_EVERY = 10 * 60_000;
 
 const SESSION_DAYS = 30;
 export const BREAKS = [24, 168, 720]; // hours: a day, a week, a month
 
-export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number };
+export type User = { id: number; name: string; balance: number; client_seed: string; nonce: number; refilled_at: number; password_hash: string | null; paused_until: number; wagered: number };
 
 // Passwords: scrypt with a per-user salt, compared in constant time.
 const hashPassword = (pw: string, salt = randomBytes(16).toString('hex')) => `scrypt:${salt}:${scryptSync(pw, salt, 32).toString('hex')}`;
@@ -130,12 +128,7 @@ export function revealedSeeds(userId: number) {
   return db.prepare('SELECT seed, hash, revealed_at FROM seeds WHERE user_id = ? AND revealed_at IS NOT NULL ORDER BY id DESC LIMIT 20').all(userId);
 }
 
-export function refill(userId: number, now = Date.now()) {
-  return tx(() => {
-    const u = db.prepare('SELECT balance, refilled_at FROM users WHERE id = ?').get(userId) as Pick<User, 'balance' | 'refilled_at'>;
-    if (u.balance >= REFILL_BELOW) throw new UserError('Refills unlock below 100 credits');
-    if (now - u.refilled_at < REFILL_EVERY) throw new UserError('One refill every 10 minutes');
-    db.prepare('UPDATE users SET refilled_at = ? WHERE id = ?').run(now, userId);
-    return ledger(userId, START_BALANCE - u.balance, 'refill');
-  });
+/** Play money: every refill adds 10,000 credits, as often as you like (the route rate-limits clicks). */
+export function refill(userId: number) {
+  return tx(() => ledger(userId, START_BALANCE, 'refill'));
 }

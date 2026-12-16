@@ -5,7 +5,8 @@ const csp = [
   "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data:",
+  "img-src 'self' data: https:", // slot thumbnails come from the provider's CDN
+  "frame-src https://slotslaunch.com https://*.slotslaunch.com", // demo slot iframes
   "connect-src 'self'",
   "frame-ancestors 'none'",
 ].join('; ');

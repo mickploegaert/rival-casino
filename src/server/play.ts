@@ -5,6 +5,7 @@ import { ledger, takeSeeds, assertCanPlay } from './account.ts';
 import * as fair from '../games/fair.ts';
 import { PLINKO_ROWS, PLINKO_RISKS, type Risk } from '../games/plinko-table.ts';
 import * as bj from '../games/blackjack.ts';
+import { announceWin } from './chat.ts';
 
 export const GAMES = ['dice', 'limbo', 'plinko', 'duel', 'mines', 'towers', 'crash', 'blackjack'] as const;
 export type Game = (typeof GAMES)[number];
@@ -38,6 +39,8 @@ export function recordBet(userId: number, game: Game, wager: number, multiplier:
   const balance = won ? ledger(userId, won, `${game} payout`) : balanceOf(userId);
   db.prepare('INSERT INTO bets (user_id, game, wager, payout, multiplier, detail, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(userId, game, wager, won, multiplier, JSON.stringify(detail), p.hash, p.clientSeed, p.nonce, Date.now());
+  db.prepare('UPDATE users SET wagered = wagered + ? WHERE id = ?').run(wager, userId);
+  announceWin(userId, game, wager, won, multiplier);
   return { balance, payout: won, multiplier, nonce: p.nonce };
 }
 
@@ -71,7 +74,7 @@ function finish(r: Round, multiplier: number, detail: object) {
 /** What the client may see of an open round: never the mines or traps. */
 function view(r: Round) {
   const st = JSON.parse(r.state);
-  if (r.game === 'blackjack') return bjView(r.wager, st.game as bj.State);
+  if (r.game === 'blackjack') return bjView(r.wager, { side: { pair: 0, trio: 0 }, ins: 0, ...st } as BjRound);
   if (r.game === 'mines') return { wager: r.wager, count: st.count, revealed: st.revealed, multiplier: fair.minesMultiplier(st.count, st.revealed.length), next: fair.minesMultiplier(st.count, st.revealed.length + 1) };
   return { wager: r.wager, doors: st.cols, level: st.picks.length, picks: st.picks, multiplier: fair.towersMultiplier(st.picks.length, st.cols), next: fair.towersMultiplier(st.picks.length + 1, st.cols) };
 }
@@ -125,50 +128,74 @@ function step(userId: number, game: 'mines' | 'towers', action: string, b: Body)
   });
 }
 
+type BjRound = { deck: number[]; game: bj.State; side: { pair: number; trio: number }; ins: number };
+
+/** Side-bet results are known from the deal: your two cards and the dealer's up card. */
+function bjSides(st: BjRound) {
+  const pair = st.side.pair ? { stake: st.side.pair, ...bj.pairUp(st.deck[0], st.deck[2]) } : null;
+  const trio = st.side.trio ? { stake: st.side.trio, ...bj.trio(st.deck[0], st.deck[2], st.deck[1]) } : null;
+  return { pair, trio };
+}
+
 /** Blackjack as the player sees it: the hole card stays hidden until the round is over. */
-function bjView(wager: number, g: bj.State) {
+function bjView(wager: number, st: BjRound) {
+  const g = st.game;
   const dealer = g.over ? g.dealer : [g.dealer[0]];
   return {
     wager, over: g.over, active: g.active, dealer, dealerTotal: bj.total(dealer).total,
-    hands: g.hands.map(h => ({ cards: h.cards, bet: h.bet, total: bj.total(h.cards).total, soft: bj.total(h.cards).soft, done: !!h.done })),
-    canSplit: bj.canSplit(g), canDouble: bj.canDouble(g),
+    hands: g.hands.map(h => ({ cards: h.cards, bet: h.bet, total: bj.total(h.cards).total, soft: bj.total(h.cards).soft, done: !!h.done, doubled: !!h.doubled, surrendered: !!h.surrendered })),
+    canSplit: bj.canSplit(g), canDouble: bj.canDouble(g), canSurrender: bj.canSurrender(g),
+    insurance: g.insurance ?? null, insured: st.ins, side: bjSides(st),
   };
 }
+
+const sideOf = (v: unknown) => {
+  if (v === undefined || v === null || v === 0) return 0;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 10 || v > 100_000_000) throw new UserError('Side bets between 0.10 and 1,000,000 credits');
+  return v;
+};
 
 function blackjack(userId: number, b: Body, now: number) {
   return tx(() => {
     let r = roundOf(userId, 'blackjack');
     if (b.action === 'start') {
-      const wager = wagerOf(b);
+      const wager = wagerOf(b), side = { pair: sideOf(b.pair), trio: sideOf(b.trio) };
       assertCanPlay(userId);
       if (r) throw new UserError('Finish your open hand first');
       const s = takeSeeds(userId);
-      ledger(userId, -wager, 'blackjack bet');
+      ledger(userId, -(wager + side.pair + side.trio), 'blackjack bet');
       const deck = fair.blackjackDeck(s);
-      const g = bj.deal(k => deck[k]);
+      const round: BjRound = { deck, game: bj.deal(k => deck[k]), side, ins: 0 };
       db.prepare('INSERT INTO rounds (user_id, game, wager, state, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?)')
-        .run(userId, 'blackjack', wager, JSON.stringify({ deck, game: g }), s.hash, s.clientSeed, s.nonce, now);
+        .run(userId, 'blackjack', wager, JSON.stringify(round), s.hash, s.clientSeed, s.nonce, now);
       r = roundOf(userId, 'blackjack')!;
     } else {
       if (!r) throw new UserError('No open hand');
-      const st = JSON.parse(r.state) as { deck: number[]; game: bj.State };
+      const st = JSON.parse(r.state) as BjRound;
+      st.side ??= { pair: 0, trio: 0 }; st.ins ??= 0; // rounds opened before side bets existed
       const action = String(b.action) as bj.Action;
-      if (!['hit', 'stand', 'double', 'split'].includes(action)) throw new UserError('Unknown action');
+      if (!['hit', 'stand', 'double', 'split', 'surrender', 'insure', 'noinsure'].includes(action)) throw new UserError('Unknown action');
       if (action === 'double' && !bj.canDouble(st.game)) throw new UserError('Double only on your first two cards');
-      if (action === 'split' && !bj.canSplit(st.game)) throw new UserError('You can only split a pair, once');
+      if (action === 'split' && !bj.canSplit(st.game)) throw new UserError('Split a pair, up to 4 hands');
+      if (action === 'surrender' && !bj.canSurrender(st.game)) throw new UserError('Surrender only as your first move');
+      if ((action === 'insure' || action === 'noinsure') && st.game.insurance !== 'offer') throw new UserError('Insurance is not on offer');
       if (action === 'double' || action === 'split') ledger(userId, -r.wager, `blackjack ${action}`); // throws if short
-      st.game = bj.act(st.game, action, k => st.deck[k]);
+      if (action === 'insure') { st.ins = Math.floor(r.wager / 2); ledger(userId, -st.ins, 'blackjack insurance'); }
+      try { st.game = bj.act(st.game, action, k => st.deck[k]); } catch (e) { throw new UserError((e as Error).message); }
       r.state = JSON.stringify(st);
       db.prepare('UPDATE rounds SET state = ? WHERE id = ?').run(r.state, r.id);
     }
-    const st = JSON.parse(r.state) as { deck: number[]; game: bj.State };
-    if (!st.game.over) return { done: false, balance: balanceOf(userId), nonce: r.nonce, ...bjView(r.wager, st.game) };
-    const back = bj.payout(st.game), staked = bj.staked(st.game);
+    const st = JSON.parse(r.state) as BjRound;
+    st.side ??= { pair: 0, trio: 0 }; st.ins ??= 0;
+    if (!st.game.over) return { done: false, balance: balanceOf(userId), nonce: r.nonce, ...bjView(r.wager, st) };
+    const sides = bjSides(st);
+    const stake = r.wager * bj.staked(st.game) + st.ins + st.side.pair + st.side.trio;
+    const won = Math.floor(r.wager * bj.payout(st.game)) + (bj.insuranceWins(st.game) ? st.ins * 3 : 0)
+      + (sides.pair ? sides.pair.stake * sides.pair.pays : 0) + (sides.trio ? sides.trio.stake * sides.trio.pays : 0);
     db.prepare('DELETE FROM rounds WHERE id = ?').run(r.id);
-    const won = Math.floor(r.wager * back);
-    const res = recordBet(userId, 'blackjack', r.wager * staked, Math.floor((back / staked) * 100) / 100,
-      { player: st.game.hands.map(h => h.cards), dealer: st.game.dealer }, { hash: r.seed_hash, clientSeed: r.client_seed, nonce: r.nonce }, won);
-    return { done: true, ...res, ...bjView(r.wager, st.game) };
+    const res = recordBet(userId, 'blackjack', stake, Math.floor((won / stake) * 100) / 100,
+      { player: st.game.hands.map(h => h.cards), dealer: st.game.dealer, side: st.side, ins: st.ins }, { hash: r.seed_hash, clientSeed: r.client_seed, nonce: r.nonce }, won);
+    return { done: true, ...res, ...bjView(r.wager, st) };
   });
 }
 
@@ -197,4 +224,17 @@ export function recentBets(userId?: number, filter: 'all' | 'big' | 'high' = 'al
 export function leaders() {
   return db.prepare('SELECT u.name, MAX(b.multiplier) AS best, COUNT(*) AS bets FROM bets b JOIN users u ON u.id = b.user_id WHERE b.created_at > ? AND b.payout > 0 GROUP BY u.id ORDER BY best DESC LIMIT 10')
     .all(Date.now() - 7 * 86_400_000);
+}
+
+/** A player's own numbers: totals, per game, and the last 500 bets for charts. */
+export function playerStats(userId: number) {
+  const totals = db.prepare('SELECT COUNT(*) AS bets, COALESCE(SUM(wager), 0) AS wagered, COALESCE(SUM(payout), 0) AS paid, COALESCE(MAX(multiplier), 0) AS best, COALESCE(SUM(payout > wager), 0) AS wins FROM bets WHERE user_id = ?').get(userId);
+  const games = db.prepare('SELECT game, COUNT(*) AS bets, SUM(wager) AS wagered, SUM(payout) AS paid, MAX(multiplier) AS best, SUM(payout > wager) AS wins FROM bets WHERE user_id = ? GROUP BY game ORDER BY wagered DESC').all(userId);
+  const recent = (db.prepare('SELECT id, game, wager, payout, created_at FROM bets WHERE user_id = ? ORDER BY id DESC LIMIT 500').all(userId) as object[]).reverse();
+  return { totals, games, recent };
+}
+
+/** The games a player played most recently, newest first, for "Continue playing". */
+export function recentGames(userId: number) {
+  return (db.prepare('SELECT game FROM bets WHERE user_id = ? GROUP BY game ORDER BY MAX(id) DESC LIMIT 5').all(userId) as { game: string }[]).map(r => r.game);
 }

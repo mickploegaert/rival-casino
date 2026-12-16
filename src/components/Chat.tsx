@@ -2,9 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from './Wallet';
 import { Icon } from './icons';
-import { api } from '@/lib/client';
+import Link from 'next/link';
+import { api, fmt } from '@/lib/client';
+import { gameBySlug } from '@/lib/games';
+import { LevelBadge } from './Level';
 
-type Msg = { id: number; name: string; text: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+type Msg = { id: number; name: string; text: string; kind: 'msg' | 'win' | 'tip' | 'rain'; meta: any; level: number; color: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
+
+const short = (units: number) => { const c = units / 100; return c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : c >= 1e3 ? `${(c / 1e3).toFixed(1)}K` : c.toFixed(2); };
+const mult = (m: number) => `${m >= 100 ? Math.round(m).toLocaleString('en') : m.toFixed(2)}×`;
 type Feed = { messages: Msg[]; hidden: number[]; online: number; announcement: string };
 
 const clientId = () => {
@@ -16,7 +22,7 @@ const clientId = () => {
 };
 
 export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { me, join } = useWallet();
+  const { me, join, setBalance } = useWallet();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [online, setOnline] = useState(0);
   const [note, setNote] = useState('');
@@ -25,6 +31,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
   const [reply, setReply] = useState<Msg | null>(null);
   const [err, setErr] = useState('');
   const [wait, setWait] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef(0);
   const known = useRef<number[]>([]);
@@ -40,6 +47,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         const f = await api<Feed>(`/api/chat?after=${last.current}&client=${id}&known=${known.current.slice(-50).join(',')}`);
         if (!on) return;
         setOnline(f.online);
+        setLoaded(true);
         setNote(f.announcement);
         setMsgs(m => {
           const next = [...m.filter(x => !f.hidden.includes(x.id)), ...f.messages.filter(x => !m.some(y => y.id === x.id))].slice(-100);
@@ -64,9 +72,16 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim() || wait) return;
+    if (!text.trim() || (wait && !text.trim().startsWith('/'))) return;
     setErr('');
+    const tipCmd = text.trim().match(/^\/tip\s+@?(\S+)\s+([\d.]+)$/i), rainCmd = text.trim().match(/^\/rain\s+([\d.]+)$/i);
+    if (text.trim().startsWith('/') && !tipCmd && !rainCmd) return setErr('Use /tip name amount or /rain amount');
     try {
+      if (tipCmd || rainCmd) {
+        const r = await api<{ balance: number; people?: number }>('/api/chat', tipCmd ? { action: 'tip', to: tipCmd[1], amount: Number(tipCmd[2]) } : { action: 'rain', amount: Number(rainCmd![1]) });
+        setBalance(r.balance); setText('');
+        return;
+      }
       await api('/api/chat', { text, replyTo: reply?.id });
       setText(''); setReply(null); setWait(3);
       last.current = Math.max(0, last.current); // next poll picks it up
@@ -96,13 +111,23 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         </div>
       )}
       <div className="chat-list" ref={list} role="log" aria-live="polite">
-        {!msgs.length && <p className="empty">No messages yet. Say hi.</p>}
-        {msgs.map(m => (
+        {!loaded && Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton chat-skel" style={{ width: `${60 + ((i * 37) % 35)}%` }} />)}
+        {loaded && !msgs.length && <p className="empty">No messages yet. Say hi.</p>}
+        {msgs.map(m => m.kind === 'win' ? (
+          <Link key={m.id} href={`/games/${m.meta.game}`} className="chat-line win-line">
+            <span className="tick" aria-hidden="true">★</span><span><b>@{m.name}</b> won <b className="amt">{short(m.meta.payout)}</b> ({mult(m.meta.multiplier)}) on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span>
+          </Link>
+        ) : m.kind === 'tip' ? (
+          <p key={m.id} className="chat-line tip-line"><b>@{m.name}</b> tipped <b>@{m.meta.to}</b> <b className="amt">{fmt(m.meta.amount)}</b></p>
+        ) : m.kind === 'rain' ? (
+          <p key={m.id} className="chat-line rain-line"><span className="tick" aria-hidden="true">☂</span><span><b>@{m.name}</b> made it rain <b className="amt">{fmt(m.meta.amount)}</b> on {m.meta.people} chatter{m.meta.people === 1 ? '' : 's'} ({fmt(m.meta.each)} each)</span></p>
+        ) : (
           <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''}`}>
             {m.reply_name && <p className="quote">↪ <b>{m.reply_name}</b> {m.reply_text}</p>}
-            <p><span className="who">{m.name}</span> {m.text}</p>
+            <p><LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}</span> {m.text}</p>
             <div className="msg-acts">
               {me && <button type="button" onClick={() => setReply(m)} aria-label={`Reply to ${m.name}`}>Reply</button>}
+              {me && m.name !== me.name && <button type="button" onClick={() => setText(`/tip ${m.name} `)} aria-label={`Tip ${m.name}`}>Tip</button>}
               {(!me || m.name !== me.name) && <button type="button" onClick={() => report(m)} aria-label={`Report message from ${m.name}`}>Report</button>}
             </div>
           </div>
@@ -114,7 +139,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         {me ? (
           <div className="chat-input">
             <input aria-label="Message" maxLength={200} placeholder={wait ? `Slow mode: ${wait}s` : 'Say something nice'} value={text} onChange={e => setText(e.target.value)} />
-            <button type="submit" className="rv-btn" disabled={!text.trim() || wait > 0} aria-label="Send"><Icon name="send" size={18} /></button>
+            <button type="submit" className="rv-btn" disabled={!text.trim() || (wait > 0 && !text.trim().startsWith('/'))} aria-label="Send"><Icon name="send" size={18} /></button>
           </div>
         ) : (
           <div className="chat-input">
@@ -122,7 +147,12 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
             <button type="button" className="rv-btn" onClick={() => join('login')} aria-label="Login to chat"><Icon name="send" size={18} /></button>
           </div>
         )}
-        <p className="chat-rules">Slow mode 3s · 200 characters · no links</p>
+        {me && <div className="chat-tools">
+          <button type="button" onClick={() => setText('/tip @')}>Tip</button>
+          <button type="button" onClick={() => setText('/rain ')}>Rain</button>
+          <span className="chat-rules">Slow mode 3s · no links</span>
+        </div>}
+        {!me && <p className="chat-rules">Slow mode 3s · 200 characters · no links</p>}
       </form>
     </aside>
   );

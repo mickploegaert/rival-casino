@@ -32,4 +32,7 @@ export const sfx = {
   gem: () => { tone(880, 0.07, 'sine', 0.05); tone(1320, 0.1, 'sine', 0.04, 0.05); },
   win: () => { tone(660, 0.1, 'triangle', 0.06); tone(990, 0.18, 'triangle', 0.06, 0.09); },
   lose: () => tone(130, 0.3, 'sawtooth', 0.04),
+  card: () => { tone(2600, 0.025, 'triangle', 0.018); tone(1700, 0.04, 'triangle', 0.012, 0.015); },
+  flip: () => { tone(1200, 0.03, 'triangle', 0.02); tone(1900, 0.03, 'triangle', 0.015, 0.05); },
+  chip: () => { tone(3400, 0.018, 'square', 0.012); tone(2900, 0.02, 'square', 0.01, 0.04); },
 };

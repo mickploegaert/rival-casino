@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 
-type Res = { roll: number; win: boolean; payout: number; balance: number; nonce: number };
+type Res = { roll: number; win: boolean; payout: number; multiplier: number; balance: number; nonce: number };
 
 export default function Dice() {
   const b = useBet();
@@ -22,7 +23,7 @@ export default function Dice() {
     b.wallet.hold(r.payout);
     setRes(r);
     setSettled(false);
-    setTimeout(() => { b.wallet.release(r.payout); setSettled(true); r.win ? sfx.win() : sfx.lose(); }, 450);
+    setTimeout(() => { b.wallet.release(r.payout); setSettled(true); r.win ? (sfx.win(), showWin('dice', r.multiplier, r.payout)) : sfx.lose(); }, 450);
     return { wager: units, payout: r.payout };
   }
 

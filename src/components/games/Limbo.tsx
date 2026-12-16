@@ -3,8 +3,9 @@ import { useRef, useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 
-type Res = { result: number; win: boolean; payout: number; balance: number; nonce: number };
+type Res = { result: number; win: boolean; payout: number; multiplier: number; balance: number; nonce: number };
 
 export default function Limbo() {
   const b = useBet();
@@ -30,7 +31,7 @@ export default function Limbo() {
       const p = Math.min(1, (now - t0) / 500);
       setShown(r.result ** (1 - (1 - p) ** 3)); // ease out, counting up multiplicatively
       if (p < 1) raf.current = requestAnimationFrame(step);
-      else { setShown(r.result); setSettled(true); b.wallet.release(r.payout); r.win ? sfx.win() : sfx.lose(); }
+      else { setShown(r.result); setSettled(true); b.wallet.release(r.payout); r.win ? (sfx.win(), showWin('limbo', r.multiplier, r.payout)) : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
     return { wager: units, payout: r.payout };

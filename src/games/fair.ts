@@ -95,4 +95,10 @@ export const crashTime = (multiplier: number) => (Math.log(multiplier) / CRASH_R
 export const payout = (wager: number, multiplier: number) => Math.floor((wager * Math.round(multiplier * 100)) / 100);
 
 /** Blackjack: 52 independent card draws (infinite deck), more than any round can use. */
-export const blackjackDeck = (s: Seeds) => floats(s, 52).map(f => Math.floor(f * 52));
+/** A fresh 6-deck shoe for every round, Fisher-Yates shuffled by the seed stream; cards come back as 0–51. */
+export function blackjackDeck(s: Seeds) {
+  const shoe = Array.from({ length: 312 }, (_, i) => i % 52);
+  const f = floats(s, 311);
+  for (let i = 0; i < 311; i++) { const j = i + Math.floor(f[i] * (312 - i)); [shoe[i], shoe[j]] = [shoe[j], shoe[i]]; }
+  return shoe;
+}

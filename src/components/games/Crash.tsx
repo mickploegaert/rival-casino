@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useBet, WagerInput, Err } from './kit';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 
 const RATE = 0.1; // must match CRASH_RATE in src/games/fair.ts
 const at = (ms: number) => Math.floor(Math.exp((RATE * ms) / 1000) * 100) / 100;
@@ -57,6 +58,7 @@ export default function Crash() {
       const r = await api<{ balance: number; cashedAt: number }>('/api/crash', { action: 'cashout' });
       b.wallet.setBalance(r.balance);
       sfx.win();
+      if (mine) showWin('crash', r.cashedAt, Math.floor(mine.wager * r.cashedAt));
     } catch (e) { b.setErr((e as Error).message); }
   }
   // Auto cash-outs and settled losses change the balance on the server: refresh when the round ends.

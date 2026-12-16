@@ -4,6 +4,7 @@ import { useBet, WagerInput, Proof, Err } from './kit';
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { showWin } from '@/lib/winToast';
 
 const LEVELS = 8;
 const DIFFS = [[4, 'Easy'], [3, 'Medium'], [2, 'Hard']] as const;
@@ -23,7 +24,7 @@ export default function Towers() {
   function apply(r: Res, picks: number[]) {
     if (r.balance !== undefined) b.wallet.setBalance(r.balance); // only start and finish carry a balance
     if (r.nonce !== undefined) setNonce(r.nonce);
-    if (r.done) { setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0 }); setRound(null); r.payout ? sfx.win() : sfx.lose(); }
+    if (r.done) { setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0 }); setRound(null); r.payout ? (sfx.win(), showWin('towers', r.multiplier ?? 0, r.payout)) : sfx.lose(); }
     else setRound(r as Round);
   }
   async function start() {
