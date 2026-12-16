@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { floats, hashSeed, dice, limbo, crashPoint, mines, minesMultiplier, plinko, PLINKO_8, towers, towersMultiplier } from './fair.ts';
+import { floats, hashSeed, dice, limbo, crashPoint, mines, minesMultiplier, plinko, towers, towersMultiplier } from './fair.ts';
+import { plinkoTable, plinkoOdds, PLINKO_ROWS, PLINKO_RISKS } from './plinko-table.ts';
 
 const seeds = (nonce: number) => ({ serverSeed: 'a'.repeat(64), clientSeed: 'rival', nonce });
 const N = 200_000;
@@ -39,17 +40,22 @@ test('mines places distinct mines and pays fair odds minus edge', () => {
   assert.equal(minesMultiplier(24, 1), 24.75); // 0.99 * 25
 });
 
-test('plinko table has expected value under 1 and paths match buckets', () => {
-  const p = [1, 8, 28, 56, 70, 56, 28, 8, 1].map(c => c / 256);
-  const ev = PLINKO_8.reduce((s, m, i) => s + m * p[i], 0);
-  assert.ok(ev > 0.98 && ev < 0.99, `ev ${ev}`);
-  const r = plinko(seeds(3));
-  assert.equal(r.path.length, 8);
-  assert.equal(r.multiplier, PLINKO_8[r.bucket]);
+test('every plinko table returns between 98% and 99%, and paths match buckets', () => {
+  for (const rows of PLINKO_ROWS) for (const risk of PLINKO_RISKS) {
+    const t = plinkoTable(rows, risk);
+    const ev = t.reduce((s, m, i) => s + m * plinkoOdds(rows)[i], 0);
+    assert.equal(t.length, rows + 1);
+    assert.ok(ev > 0.98 && ev < 0.99, `${rows} ${risk} ev ${ev}`);
+  }
+  const r = plinko(seeds(3), 16, 'high');
+  assert.equal(r.path.length, 16);
+  assert.equal(r.multiplier, plinkoTable(16, 'high')[r.bucket]);
 });
 
 test('towers bombs are in range and multiplier compounds', () => {
   assert.ok(towers(seeds(4)).every(c => c >= 0 && c < 4));
+  assert.ok(towers(seeds(4), 2).every(c => c === 0 || c === 1));
+  assert.equal(towersMultiplier(1, 2), 1.98); // hard: 0.99 * 2
   assert.equal(towersMultiplier(0), 0.99);
   assert.equal(towersMultiplier(2), 1.76); // 0.99 * (4/3)^2
 });

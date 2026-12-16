@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const SCHEMA = `
+PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
@@ -61,13 +62,57 @@ CREATE TABLE IF NOT EXISTS rounds (
   nonce INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   UNIQUE (user_id, game)
-);`;
+);
+CREATE TABLE IF NOT EXISTS crash_rounds (
+  id INTEGER PRIMARY KEY,
+  seed TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  point REAL NOT NULL,
+  started_at INTEGER,
+  ended_at INTEGER,
+  void INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS crash_bets (
+  id INTEGER PRIMARY KEY,
+  round_id INTEGER NOT NULL REFERENCES crash_rounds(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  wager INTEGER NOT NULL,
+  auto REAL,
+  cashed_at REAL,
+  payout INTEGER,
+  UNIQUE (round_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS duels (
+  id INTEGER PRIMARY KEY,
+  creator_id INTEGER NOT NULL REFERENCES users(id),
+  opponent_id INTEGER REFERENCES users(id),
+  wager INTEGER NOT NULL,
+  seed TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  client_seed TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  creator_roll REAL,
+  opponent_roll REAL,
+  created_at INTEGER NOT NULL,
+  settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS duels_status ON duels(status, id);`;
+
+// Columns added after the first release; ALTER only when missing so old databases keep working.
+const ADDED_COLUMNS: [string, string, string][] = [
+  ['users', 'password_hash', 'TEXT'],
+  ['users', 'paused_until', 'INTEGER NOT NULL DEFAULT 0'],
+];
 
 function open() {
   const path = process.env.RIVAL_DB ?? 'data/rival.db';
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  for (const [table, col, type] of ADDED_COLUMNS) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some(c => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  }
   return db;
 }
 

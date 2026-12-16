@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { useBet, WagerInput, Stat, Proof, Err } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 
@@ -8,6 +8,7 @@ type Res = { result: number; win: boolean; payout: number; balance: number; nonc
 
 export default function Limbo() {
   const b = useBet();
+  const a = useAuto();
   const [target, setTarget] = useState('2.00');
   const [shown, setShown] = useState(1);
   const [res, setRes] = useState<Res | null>(null);
@@ -18,7 +19,7 @@ export default function Limbo() {
   async function go() {
     sfx.click();
     const r = await b.send<Res>({ game: 'limbo', wager: b.units, target: t });
-    if (!r) return;
+    if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
     setRes(r);
@@ -32,12 +33,14 @@ export default function Limbo() {
       else { setShown(r.result); setSettled(true); b.wallet.release(r.payout); r.win ? sfx.win() : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
+    return { wager: b.units, payout: r.payout };
   }
 
   return (
     <div className="game">
       <div className="controls">
-        <WagerInput wager={b.wager} setWager={b.setWager} disabled={b.busy} />
+        <AutoFields a={a} />
+        <WagerInput wager={b.wager} setWager={b.setWager} disabled={b.busy || a.running} />
         <div>
           <label htmlFor="limbo-target">Target multiplier</label>
           <input id="limbo-target" inputMode="decimal" value={target} onChange={e => setTarget(e.target.value.replace(/[^0-9.]/g, ''))}
@@ -47,7 +50,7 @@ export default function Limbo() {
           <Stat label="Win chance" value={`${(99 / t).toFixed(2)}%`} />
           <Stat label="Payout on win" value={x(t)} />
         </div>
-        <button className="rv-btn big-btn" onClick={go} disabled={b.busy}>Bet</button>
+        <BetButton a={a} busy={b.busy} label="Bet" once={go} />
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>

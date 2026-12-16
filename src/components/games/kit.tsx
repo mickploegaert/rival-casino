@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '../Wallet';
 import { api, toUnits } from '@/lib/client';
 
@@ -53,3 +53,64 @@ export function Proof({ nonce }: { nonce?: number }) {
 }
 
 export const Err = ({ text }: { text: string }) => (text ? <p className="err" role="alert">{text}</p> : null);
+
+/** Auto-bet: repeats a bet until the count runs out, a stop is hit, an error occurs or the player stops. */
+export function useAuto() {
+  const [mode, setMode] = useState<'manual' | 'auto'>('manual');
+  const [count, setCount] = useState('10');
+  const [stopWin, setStopWin] = useState('');
+  const [stopLoss, setStopLoss] = useState('');
+  const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(0);
+  const stop = useRef(false);
+  useEffect(() => () => { stop.current = true; }, []);
+
+  async function run(once: () => Promise<{ wager: number; payout: number } | null>) {
+    stop.current = false;
+    setRunning(true);
+    setDone(0);
+    const n = parseInt(count) || Infinity; // 0 or blank = until stopped
+    const win = toUnits(stopWin || '0'), loss = toUnits(stopLoss || '0');
+    let profit = 0;
+    for (let i = 0; i < n && !stop.current; i++) {
+      const r = await once();
+      if (!r) break;
+      setDone(i + 1);
+      profit += r.payout - r.wager;
+      if ((win && profit >= win) || (loss && -profit >= loss)) break;
+      await new Promise(res => setTimeout(res, 350));
+    }
+    setRunning(false);
+  }
+  return { mode, setMode, count, setCount, stopWin, setStopWin, stopLoss, setStopLoss, running, done, run, halt: () => { stop.current = true; } };
+}
+
+export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
+  return (
+    <>
+      <div className="seg" role="tablist">
+        {(['manual', 'auto'] as const).map(m => (
+          <button key={m} type="button" role="tab" aria-selected={a.mode === m} className={a.mode === m ? 'on' : ''} disabled={a.running} onClick={() => a.setMode(m)}>
+            {m === 'manual' ? 'Manual' : 'Auto'}
+          </button>
+        ))}
+      </div>
+      {a.mode === 'auto' && (
+        <div className="stats">
+          <div style={{ gridColumn: '1 / -1' }}><label htmlFor="auto-count">Number of bets (0 = until stopped)</label>
+            <input id="auto-count" inputMode="numeric" value={a.count} disabled={a.running} onChange={e => a.setCount(e.target.value.replace(/\D/g, ''))} /></div>
+          <div><label htmlFor="auto-win">Stop on profit</label><input id="auto-win" inputMode="decimal" placeholder="0.00" value={a.stopWin} disabled={a.running} onChange={e => a.setStopWin(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+          <div><label htmlFor="auto-loss">Stop on loss</label><input id="auto-loss" inputMode="decimal" placeholder="0.00" value={a.stopLoss} disabled={a.running} onChange={e => a.setStopLoss(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The main button: one bet in manual mode, start or stop in auto mode. */
+export function BetButton({ a, busy, label, once }: { a: ReturnType<typeof useAuto>; busy: boolean; label: string; once: () => Promise<{ wager: number; payout: number } | null> }) {
+  if (a.mode === 'manual') return <button className="rv-btn big-btn" onClick={once} disabled={busy}>{label}</button>;
+  return a.running
+    ? <button className="rv-btn big-btn ghost" onClick={a.halt}>Stop auto ({a.done})</button>
+    : <button className="rv-btn big-btn" onClick={() => a.run(once)}>Start auto</button>;
+}

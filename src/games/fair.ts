@@ -1,5 +1,6 @@
 // Provably fair outcomes for RIVAL Originals. Server-only: never ship server seeds to the client.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { plinkoTable, type Risk } from './plinko-table.ts';
 
 export const HOUSE_EDGE = 0.01;
 const RTP = 1 - HOUSE_EDGE;
@@ -63,16 +64,16 @@ export function minesMultiplier(count: number, safe: number) {
   return floor2(m);
 }
 
-/** Plinko, 8 rows: each row bounces right if its float >= 0.5. */
-export const PLINKO_8 = [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6];
-export function plinko(s: Seeds) {
-  const path = floats(s, 8).map(f => (f >= 0.5 ? 1 : 0));
+/** Plinko: each row bounces right if its float >= 0.5; the bucket is the number of rights. */
+export function plinko(s: Seeds, rows = 8, risk: Risk = 'medium') {
+  const path = floats(s, rows).map(f => (f >= 0.5 ? 1 : 0));
   const bucket = path.reduce<number>((a, b) => a + b, 0);
-  return { path, bucket, multiplier: PLINKO_8[bucket] };
+  return { path, bucket, multiplier: plinkoTable(rows, risk)[bucket] };
 }
 
-/** Towers: `levels` rows of `cols` tiles, one bomb per row. Returns the bomb column per row. */
-export function towers(s: Seeds, levels = 8, cols = 4) {
+/** Towers: `levels` rows of `cols` doors, one trap per row. Returns the trap column per row.
+ *  Difficulty is the door count: easy 4, medium 3, hard 2. */
+export function towers(s: Seeds, cols = 4, levels = 8) {
   return floats(s, levels).map(f => Math.floor(f * cols));
 }
 export const towersMultiplier = (cleared: number, cols = 4) => floor2(RTP * (cols / (cols - 1)) ** cleared);

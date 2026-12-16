@@ -1,33 +1,42 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useBet, WagerInput, Proof, Err } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
+import { plinkoTable, PLINKO_ROWS, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
 
-const TABLE = [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6]; // must match PLINKO_8 in src/games/fair.ts
-const ROWS = 8, S = 36, TOP = 30, CX = 200, HOP = 140;
+const W = 400, TOP = 26, HOP = 120;
 type Res = { path: number[]; bucket: number; multiplier: number; payout: number; balance: number; nonce: number };
 type Ball = { id: number; pts: [number, number][]; t0: number; res: Res };
 
+/** Board geometry for `rows`: peg spacing shrinks so the board keeps its width. */
+const geo = (rows: number) => { const S = (W - 40) / (rows + 2); return { S, H: TOP + rows * S + 40 }; };
+
 /** Waypoints: the ball hits one peg per row, then lands in its bucket. */
 function waypoints(path: number[]): [number, number][] {
-  const pts: [number, number][] = [[CX, 0]];
+  const rows = path.length, { S } = geo(rows);
+  const pts: [number, number][] = [[W / 2, 0]];
   let rights = 0;
-  for (let i = 0; i <= ROWS; i++) {
-    pts.push([CX + (rights - i / 2) * S, TOP + i * S - 10]);
-    if (i < ROWS) rights += path[i];
+  for (let i = 0; i <= rows; i++) {
+    pts.push([W / 2 + (rights - i / 2) * S, TOP + i * S - S * 0.3]);
+    if (i < rows) rights += path[i];
   }
   return pts;
 }
 
 export default function Plinko() {
   const b = useBet();
+  const a = useAuto();
+  const [rows, setRows] = useState<number>(8);
+  const [risk, setRisk] = useState<Risk>('medium');
   const balls = useRef<Ball[]>([]); // in a ref: landing has side effects that must run once
   const [now, setNow] = useState(0);
   const [lit, setLit] = useState<number | null>(null);
   const [last, setLast] = useState<Res | null>(null);
   const raf = useRef(0);
   const id = useRef(0);
+  const table = plinkoTable(rows, risk);
+  const { S, H } = geo(rows);
 
   // Leaving mid-drop: stop drawing and show the payouts still in flight.
   useEffect(() => () => {
@@ -37,7 +46,7 @@ export default function Plinko() {
   }, []);
 
   function tick(t: number) {
-    const landed = balls.current.filter(ball => t - ball.t0 >= (ROWS + 1) * HOP);
+    const landed = balls.current.filter(ball => t - ball.t0 >= (ball.pts.length - 1) * HOP);
     balls.current = balls.current.filter(ball => !landed.includes(ball));
     for (const ball of landed) {
       b.wallet.release(ball.res.payout);
@@ -51,13 +60,14 @@ export default function Plinko() {
 
   async function drop() {
     sfx.click();
-    const r = await b.send<Res>({ game: 'plinko', wager: b.units });
-    if (!r) return;
+    const r = await b.send<Res>({ game: 'plinko', wager: b.units, rows, risk });
+    if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
-    for (let i = 1; i <= ROWS; i++) setTimeout(sfx.peg, i * HOP);
+    for (let i = 1; i <= r.path.length; i++) setTimeout(sfx.peg, i * HOP);
     balls.current.push({ id: id.current++, pts: waypoints(r.path), t0: performance.now(), res: r });
     if (!raf.current) raf.current = requestAnimationFrame(tick);
+    return { wager: b.units, payout: r.payout };
   }
 
   function pos(ball: Ball): [number, number] {
@@ -65,35 +75,46 @@ export default function Plinko() {
     const i = Math.min(ball.pts.length - 2, Math.floor(p));
     const f = Math.min(1, p - i);
     const [x0, y0] = ball.pts[i], [x1, y1] = ball.pts[i + 1];
-    return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * 10];
+    return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * S * 0.3];
   }
 
+  const inFlight = balls.current.length > 0;
   return (
     <div className="game">
       <div className="controls">
-        <WagerInput wager={b.wager} setWager={b.setWager} />
-        <p className="mut small">Eight rows, nine buckets. Drop as many balls as you like; each one is its own provably fair bet.</p>
-        <button className="rv-btn big-btn" onClick={drop} disabled={b.busy}>Drop ball</button>
+        <AutoFields a={a} />
+        <WagerInput wager={b.wager} setWager={b.setWager} disabled={a.running} />
+        <div className="stats">
+          <div><label htmlFor="pl-risk">Risk</label>
+            <select id="pl-risk" value={risk} disabled={inFlight || a.running} onChange={e => setRisk(e.target.value as Risk)}>
+              {PLINKO_RISKS.map(r => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}
+            </select></div>
+          <div><label htmlFor="pl-rows">Rows</label>
+            <select id="pl-rows" value={rows} disabled={inFlight || a.running} onChange={e => setRows(+e.target.value)}>
+              {PLINKO_ROWS.map(r => <option key={r} value={r}>{r}</option>)}
+            </select></div>
+        </div>
+        <BetButton a={a} busy={b.busy} label="Drop ball" once={drop} />
         <Err text={b.err} />
         {last && <p className={`result-note ${last.multiplier >= 1 ? 'win-text' : 'lose-text'}`}>Landed on {x(last.multiplier)}</p>}
         <Proof nonce={last?.nonce} />
       </div>
       <div className="stage plinko">
-        <svg viewBox="0 0 400 370" role="img" aria-label="Plinko board">
-          {Array.from({ length: ROWS }, (_, i) => Array.from({ length: i + 3 }, (_, j) => (
-            <circle key={`${i}-${j}`} cx={CX + (j - (i + 2) / 2) * S} cy={TOP + i * S} r="4" fill="#C4AEFF" opacity=".75" />
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Plinko board, ${rows} rows, ${risk} risk`}>
+          {Array.from({ length: rows }, (_, i) => Array.from({ length: i + 3 }, (_, j) => (
+            <circle key={`${i}-${j}`} cx={W / 2 + (j - (i + 2) / 2) * S} cy={TOP + i * S} r={Math.max(2.2, S * 0.1)} fill="#C4AEFF" opacity=".75" />
           )))}
-          {TABLE.map((m, k) => {
-            const cx = CX + (k - 4) * S;
-            const fill = m >= 2 ? '#9565FF' : m >= 1 ? '#6540D9' : '#211D2C';
+          {table.map((m, k) => {
+            const cx = W / 2 + (k - rows / 2) * S;
+            const fill = m >= 10 ? '#C4AEFF' : m >= 2 ? '#9565FF' : m >= 1 ? '#6540D9' : '#211D2C';
             return (
-              <g key={k} style={{ transition: 'transform .2s', transform: lit === k ? 'translateY(4px)' : undefined }}>
-                <rect x={cx - 16} y={TOP + ROWS * S + 2} width="32" height="26" rx="6" fill={fill} />
-                <text x={cx} y={TOP + ROWS * S + 19} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff" fontFamily="Space Grotesk, sans-serif">{m}×</text>
+              <g key={`${rows}${risk}${k}`} style={{ transition: 'transform .2s', transform: lit === k ? 'translateY(3px)' : undefined }}>
+                <rect x={cx - S * 0.46} y={TOP + rows * S - 4} width={S * 0.92} height={24} rx="5" fill={fill} />
+                <text x={cx} y={TOP + rows * S + 12} textAnchor="middle" fontSize={rows > 12 ? 7 : 9} fontWeight="700" fill={m >= 10 ? '#0B0B10' : '#fff'} fontFamily="Space Grotesk, sans-serif">{m}×</text>
               </g>
             );
           })}
-          {balls.current.map(ball => { const [bx, by] = pos(ball); return <circle key={ball.id} cx={bx} cy={by} r="7" fill="#fff" />; })}
+          {balls.current.map(ball => { const [bx, by] = pos(ball); return <circle key={ball.id} cx={bx} cy={by} r={Math.max(4, S * 0.18)} fill="#fff" />; })}
         </svg>
       </div>
     </div>

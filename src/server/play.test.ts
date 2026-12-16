@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 
 process.env.RIVAL_DB = ':memory:';
 const { db } = await import('./db.ts');
-const { createAccount, userByToken, rotateSeeds, revealedSeeds, refill, START_BALANCE } = await import('./account.ts');
+const { createAccount, userByToken, rotateSeeds, revealedSeeds, refill, login, logout, setPassword, takeBreak, START_BALANCE } = await import('./account.ts');
+const crash = await import('./crash.ts');
+const duels = await import('./duels.ts');
 const { play, openRound } = await import('./play.ts');
 const fair = await import('../games/fair.ts');
 
-const user = (name: string) => userByToken(createAccount(name))!;
+const user = (name: string) => userByToken(createAccount(name, 'password123'))!;
+const bal = (id: number) => (db.prepare('SELECT balance FROM users WHERE id = ?').get(id) as { balance: number }).balance;
 const ledgerSum = (id: number) => (db.prepare('SELECT SUM(amount) AS s FROM ledger WHERE user_id = ?').get(id) as { s: number }).s;
 
 test('accounts start with credits and unique names', () => {
   const u = user('alpha');
   assert.equal(u.balance, START_BALANCE);
-  assert.throws(() => createAccount('ALPHA'), /taken/);
-  assert.throws(() => createAccount('<script>'), /letters/);
+  assert.throws(() => createAccount('ALPHA', 'password123'), /taken/);
+  assert.throws(() => createAccount('<script>', 'password123'), /letters/);
+  assert.throws(() => createAccount('shorty', 'short'), /8 characters/);
 });
 
 test('dice settles atomically and the ledger matches the balance', () => {
@@ -50,16 +54,81 @@ test('mines: the server picks the mines, a hit busts, the open round hides them'
   assert.equal(openRound(u.id, 'mines'), null);
 });
 
-test('crash: cash out before the point pays, waiting past it busts', () => {
-  const u = user('echo');
-  const t0 = 1_000_000;
-  play(u.id, { game: 'crash', action: 'start', wager: 1000 }, t0);
-  const r = play(u.id, { game: 'crash', action: 'cashout' }, t0 + 10) as Record<string, number>;
-  assert.equal(r.done, true);
-  if (r.point > 1) assert.equal(r.payout, 1000); // 10ms in, the curve is still 1.00×
-  play(u.id, { game: 'crash', action: 'start', wager: 1000 }, t0);
-  const late = play(u.id, { game: 'crash', action: 'cashout' }, t0 + 10_000_000) as Record<string, number>;
-  assert.equal(late.payout, 0);
+test('sign in, wrong passwords are limited, sign out ends the session', () => {
+  user('hotel');
+  const t = login('HOTEL', 'password123');
+  assert.equal(userByToken(t)!.name, 'hotel');
+  for (let i = 0; i < 5; i++) assert.throws(() => login('hotel', 'nope-nope'), /wrong/);
+  assert.throws(() => login('hotel', 'password123'), /Too many/);
+  logout(t);
+  assert.equal(userByToken(t), null);
+  const legacy = user('india');
+  setPassword(legacy.id, 'another-pass');
+  assert.ok(login('india', 'another-pass'));
+});
+
+test('a break blocks every kind of bet', () => {
+  const u = user('juliet');
+  takeBreak(u.id, 24);
+  assert.throws(() => play(u.id, { game: 'dice', wager: 100, target: 50 }), /break/);
+  assert.throws(() => duels.createDuel(u.id, { wager: 100 }), /break/);
+  assert.throws(() => takeBreak(u.id, 5), /day, a week/);
+});
+
+test('shared crash: bets only while open, cash-out by server time, losers settle at the crash', () => {
+  const a = user('kilo'), b = user('lima'), c = user('mike');
+  const t0 = Date.now();
+  const snap = crash.snapshot(t0);
+  assert.equal(snap.phase, 'betting');
+  assert.equal(snap.point, undefined);
+  crash.placeBet(a.id, 'kilo', { wager: 1000 }, t0);
+  crash.placeBet(b.id, 'lima', { wager: 1000, auto: 1.01 }, t0);
+  crash.placeBet(c.id, 'mike', { wager: 1000 }, t0);
+  assert.throws(() => crash.placeBet(a.id, 'kilo', { wager: 1000 }, t0), /already/);
+  const start = t0 + crash.BET_MS;
+  assert.throws(() => crash.placeBet(user('november').id, 'november', { wager: 1000 }, start + 1), /open again/);
+  const s = crash.snapshot(start + 1);
+  const point = (db.prepare('SELECT point FROM crash_rounds WHERE id = ?').get(s.id) as { point: number }).point;
+  if (point > 1) {
+    const r = crash.cashOut(a.id, start + 1);
+    assert.equal(r.cashedAt, 1);
+    assert.equal(bal(a.id), START_BALANCE);
+  }
+  crash.tick(start + 10_000_000);
+  const end = crash.snapshot(start + 10_000_000);
+  assert.equal(end.phase, 'crashed');
+  assert.equal(end.point, point);
+  assert.equal(crash.roundPoint(end.seed!, end.id), point);
+  assert.equal(bal(c.id), START_BALANCE - 1000);
+  assert.equal(bal(b.id), START_BALANCE - 1000 + (point > 1.01 ? 1010 : 0));
+  crash.tick(start + 10_000_000 + crash.PAUSE_MS);
+  assert.equal(crash.snapshot(start + 10_000_000 + crash.PAUSE_MS).phase, 'betting');
+});
+
+test('pvp duel: stakes held, winner takes 1.98x, cancel refunds, own challenge refused', () => {
+  const a = user('oscar'), b = user('papa');
+  const { id } = duels.createDuel(a.id, { wager: 1000 });
+  assert.equal(bal(a.id), START_BALANCE - 1000);
+  assert.throws(() => duels.acceptDuel(a.id, id), /own/);
+  const r = duels.acceptDuel(b.id, id);
+  assert.throws(() => duels.acceptDuel(b.id, id), /beat you/);
+  const total = bal(a.id) + bal(b.id);
+  assert.equal(total, 2 * START_BALANCE - (r.you === r.rival ? 0 : 20)); // house keeps 1% of the pot
+  const second = duels.createDuel(a.id, { wager: 500 });
+  duels.cancelDuel(a.id, second.id);
+  assert.equal(bal(a.id) + bal(b.id), total);
+  const mine = duels.listDuels(a.id).mine as { seed: string | null; status: string }[];
+  assert.ok(mine.find(d => d.status === 'done')!.seed);
+});
+
+test('towers difficulty and plinko rows are validated', () => {
+  const u = user('quebec');
+  const t = play(u.id, { game: 'towers', action: 'start', wager: 100, doors: 2 }) as { doors: number };
+  assert.equal(t.doors, 2);
+  assert.throws(() => play(u.id, { game: 'towers', action: 'pick', col: 2 }), /col/);
+  assert.throws(() => play(u.id, { game: 'plinko', wager: 100, rows: 10 }), /rows/);
+  const p = play(u.id, { game: 'plinko', wager: 100, rows: 16, risk: 'high' }) as { path: number[] };
+  assert.equal(p.path.length, 16);
 });
 
 test('rotating seeds reveals the old one, which reproduces past results', () => {

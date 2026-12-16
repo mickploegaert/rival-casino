@@ -1,5 +1,8 @@
 import { recentBets, leaders } from '@/server/play.ts';
 import { route } from '@/server/http.ts';
 
-export const GET = route((req, u) =>
-  new URL(req.url).searchParams.has('mine') ? { bets: u ? recentBets(u.id) : [] } : { bets: recentBets(), leaders: leaders() }, false);
+export const GET = route((req, u) => {
+  const q = new URL(req.url).searchParams;
+  if (q.has('mine')) return { bets: u ? recentBets(u.id) : [] };
+  return { bets: recentBets(undefined, q.has('big')), leaders: leaders() };
+}, false);

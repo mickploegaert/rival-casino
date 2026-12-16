@@ -41,13 +41,27 @@ Each entry: the decision, why, and what would change it. Newest last.
 - **Limit:** one server process with a local disk. Serverless hosts (Vercel, Netlify) lose the file.
 - **Change when deploying:** move `src/server/db.ts` to Postgres (Supabase, decision 1). The schema is plain SQL and the bet logic already runs inside one transaction, so the port is the query layer, not the design.
 
-## 8. Accounts are name-only guest accounts
+## 8. Accounts: name and password, sessions in an httpOnly cookie
 
-- A player picks a name and gets a random session cookie (httpOnly, SameSite=Lax, Secure in production). No passwords or emails are stored.
-- **Why:** virtual credits only, so there is nothing of value to protect yet, and no personal data to safeguard.
-- **Limit:** losing the cookie loses the account. Add real sign-in (Supabase Auth) before a public beta.
+- Passwords are hashed with scrypt and a per-user salt and compared in constant time. Five wrong passwords lock a name for a minute. Sessions last 30 days; signing out deletes the session row.
+- Accounts made before passwords existed keep working and are asked to add one.
+- No emails are stored. Password reset therefore does not exist yet; add email (or Supabase Auth) before a public beta.
 
-## 9. Crash is single-player for now
+## 9. Crash is one shared round for everybody
 
-- Each player gets their own round with a crash point from their own seeds; the server decides cash-outs by its own clock, so a slow or tampered client cannot cash out late.
-- **Revisit:** shared rounds need one round seed chain for everybody and a realtime broadcast (decision 1).
+- The server runs the round loop (7 s betting, flight, 3 s pause) in its own process, started by the first Crash request, never by the build.
+- Each round's seed is generated before betting opens; its SHA-256 hash is shown to everybody while bets are open and the seed is revealed at the crash. Point = crash formula of HMAC(seed, `rival-crash:roundNumber:0`).
+- Cash-outs and auto cash-outs are timed by the server clock. Browsers get the state five times a second over server-sent events and animate in between.
+- A restart mid-round refunds every unsettled stake and voids the round.
+- **Limit:** one server process. Several instances need the loop in one worker and a shared pub/sub.
+
+## 10. Player-versus-player duels
+
+- Posting a challenge takes the stake and commits a fresh server seed (hash public). The accepter's own client seed and the duel number complete the inputs, so neither player nor the house alone picks the rolls. The winner gets 1.98× the stake; a tie refunds both.
+- A player may have three open challenges and can withdraw any of them for a full refund.
+
+## 11. Layout follows the familiar crypto-casino pattern, in RIVAL's own style
+
+- Left sidebar (collapsible; a drawer plus a bottom bar on phones), top bar with the wallet in the middle, lobby rows that scroll sideways, a live bets board with tabs.
+- The illustrated background (`public/background.png`, served as `background.webp`) sits behind the top of every page and fades into the page colour: fully on the lobby, dimmed on other pages.
+- No layout, images or code were copied from any other site; they could not even be loaded from this network.

@@ -4,14 +4,14 @@ RIVAL is built as a **virtual-credit prototype**. Credits have no cash value: th
 
 | Phase | Goal | Done when | Status |
 |---|---|---|---|
-| 0. Brand | Logo system, palette, type, tokens | `brand/` assets and `brand/tokens.css` exist | Done |
+| 0. Brand | Logo system, palette, type, tokens | `brand/` assets and `brand/tokens.css` exist | Done; crossed-blades emblem (`public/rival.png`) used as hero art |
 | 1. Fairness core | Provably fair outcome engine for every Original | `src/games/fair.ts` passes its tests (`npm test`) | Done |
-| 2. Website shell | Next.js app: layout, lobby, game pages, accounts, credit balance | Sign up, see 10,000 free credits, browse the lobby on desktop and phone | Done |
-| 3. Backend | Ledger, bet API, seed rotation, rate limits | A bet is settled atomically on the server; the client can only send inputs | Done (SQLite; Postgres at deployment, see decision 7) |
-| 4. Originals v1 | Dice, Limbo, Mines, Plinko, Towers, Crash | Each game playable end to end with animation, sound and a verify screen | Done (Crash is single-player for now) |
-| 5. New Originals | Games only RIVAL has (concepts below) | One concept prototyped and played by testers | Rival Duel (vs house) and the Ladder race board built; Split and PvP duels open |
-| 6. Provider sandbox | Third-party slots through an adapter | Only after a signed provider or aggregator agreement grants sandbox access | Blocked: needs a commercial agreement |
-| 7. Hardening and launch | Security review, load tests, monitoring, deployment | Public virtual-credit beta | Partly: tests, CI, security headers, rate limit, origin checks. Open: hosting choice, Postgres move, monitoring, load tests |
+| 2. Website shell | Sidebar layout, lobby, game pages, accounts, wallet | Register, sign in, browse on desktop and phone | Done |
+| 3. Backend | Ledger, bet API, seed rotation, rate limits | Bets settled atomically on the server | Done (SQLite, decision 7) |
+| 4. Originals v1 | Dice, Limbo, Mines, Plinko, Towers, Crash | Playable with animation, sound, verify screen | Done: shared multiplayer Crash, Plinko 8/12/16 rows × 3 risks, Towers 3 difficulties, auto-bet |
+| 5. New Originals | Games only RIVAL has | One concept played by testers | Done: player-versus-player Rival Duel and the Ladder race |
+| 6. Provider sandbox | Third-party slots through an adapter | A signed provider or aggregator agreement | Blocked: needs a commercial agreement and a licence |
+| 7. Hardening and launch | Security, deployment, monitoring | Public virtual-credit beta | Partly: passwords, sessions, breaks, rate limits, CI, Dockerfile. Open: hosting, HTTPS, monitoring, load test |
 
 Security, tests and CI are part of every phase, not only phase 7.
 
@@ -36,8 +36,7 @@ Note: selling virtual credits for money, or letting them convert to prizes, can 
 
 ## Open work, in order
 
-1. Choose hosting and move storage to Postgres (decision 7), then deploy a private beta.
-2. Shared multiplayer Crash rounds and player-versus-player Rival Duel (needs realtime, decision 1).
-3. Real sign-in (email or passkey) so accounts work across devices (decision 8).
-4. More Plinko row counts and risk levels, Towers difficulties, auto-bet.
-5. Provider adapter, once an agreement gives a real API spec (decision 5).
+1. Pick a host and put the Docker image online behind HTTPS with a persistent volume (decision 7). Add uptime and error monitoring.
+2. Load-test the shared Crash loop and the duel lobby; move rate limits and login throttling to the database before running more than one server.
+3. Split, the third concept, if testers ask for more Originals.
+4. Phase 6 only after a licence and a signed agreement.

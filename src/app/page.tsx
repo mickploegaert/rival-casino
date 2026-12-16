@@ -1,41 +1,44 @@
 import Link from 'next/link';
-import { GAMES } from '@/lib/games';
-import { GameCard } from '@/components/GameCard';
-import { Leaders, LiveBets } from '@/components/Live';
+import { GameRow } from '@/components/GameRow';
+import { BetsBoard, OpenDuels } from '@/components/Live';
+import { Icon } from '@/components/icons';
 
 export default function Lobby() {
   return (
     <div className="wrap">
       <section className="hero">
-        <div className="hero-main">
-          <img className="ghost" src="/brand/rival-mark-mono.svg" alt="" style={{ filter: 'invert(1)' }} />
+        <div>
           <p className="tag">Play. Compete. Repeat.</p>
           <h1>Seven Originals. Every result provable.</h1>
-          <p>Each outcome is fixed by seeds you can check before and after you play. Start with 10,000 free credits.</p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Link href="/games/crash" className="rv-btn">Play Crash</Link>
-            <Link href="/fairness" className="rv-btn ghost">How fairness works</Link>
+          <p>Shared Crash rounds, head-to-head duels and five more games, each decided by seeds you can check. Start with 10,000 free credits.</p>
+          <div className="hero-cta">
+            <Link href="/games/crash" className="rv-btn">Join the next Crash round</Link>
+            <Link href="/games/duel" className="rv-btn ghost">Challenge a rival</Link>
           </div>
         </div>
-        <Leaders />
+        <img className="hero-emblem" src="/brand/rival-emblem.png" alt="RIVAL crossed blades emblem" />
       </section>
 
-      <div className="section-head"><h2>RIVAL Originals</h2><span className="mut small">House edge 1% on every game</span></div>
-      <div className="games">{GAMES.map(g => <GameCard key={g.slug} g={g} />)}</div>
-
-      <div className="section-head"><h2>Happening now</h2></div>
-      <div className="two">
-        <LiveBets />
-        <div className="panel providers">
-          <span className="lock" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z" /></svg>
-          </span>
-          <div>
-            <h3>Slots from licensed studios</h3>
-            <p className="mut small" style={{ margin: 0 }}>Third-party slots arrive only through official agreements with the studios, once RIVAL is licensed. Until then, every game here is a RIVAL Original.</p>
-          </div>
-        </div>
+      <div className="strip">
+        <div><Icon name="fair" size={24} /><span><b>Provably fair</b>Every result checkable with your own seeds.</span></div>
+        <div><Icon name="race" size={24} /><span><b>Weekly ladder race</b>Ranked by your best multiplier, not by volume.</span></div>
+        <div><Icon name="care" size={24} /><span><b>Free to play</b>Virtual credits with no cash value. 18+.</span></div>
       </div>
+
+      <GameRow />
+
+      <div className="section-head"><h2><Icon name="duel" size={22} />Open duels</h2><Link href="/games/duel" className="mut small">All duels</Link></div>
+      <OpenDuels />
+
+      <div className="section-head"><h2><Icon name="slots" size={22} />Slots</h2></div>
+      <div className="game-row">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className="locked"><div><Icon name="slots" size={26} />{i === 0 ? 'Licensed studios arrive after licensing' : 'Coming later'}</div></div>
+        ))}
+      </div>
+
+      <div className="section-head"><h2><Icon name="bets" size={22} />Live</h2></div>
+      <BetsBoard />
     </div>
   );
 }

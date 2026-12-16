@@ -15,7 +15,7 @@ export default function History() {
     <div className="wrap page">
       <h1>My bets</h1>
       <p className="mut">Your last 50 bets with the seeds that decided them. Rotate your seed on the Fairness page to reveal the server seed and check any of them.</p>
-      {me === null ? <button className="rv-btn" onClick={join}>Play free to start a history</button> :
+      {me === null ? <button className="rv-btn" onClick={() => join()}>Play free to start a history</button> :
         bets?.length === 0 ? <p className="mut">No bets yet.</p> : (
           <div className="panel scroll">
             <table>

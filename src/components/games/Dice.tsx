@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useBet, WagerInput, Stat, Proof, Err } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 
@@ -8,6 +8,7 @@ type Res = { roll: number; win: boolean; payout: number; balance: number; nonce:
 
 export default function Dice() {
   const b = useBet();
+  const a = useAuto();
   const [target, setTarget] = useState(50);
   const [res, setRes] = useState<Res | null>(null);
   const [settled, setSettled] = useState(true);
@@ -16,27 +17,29 @@ export default function Dice() {
   async function roll() {
     sfx.click();
     const r = await b.send<Res>({ game: 'dice', wager: b.units, target });
-    if (!r) return;
+    if (!r) return null;
     b.wallet.setBalance(r.balance);
     b.wallet.hold(r.payout);
     setRes(r);
     setSettled(false);
     setTimeout(() => { b.wallet.release(r.payout); setSettled(true); r.win ? sfx.win() : sfx.lose(); }, 450);
+    return { wager: b.units, payout: r.payout };
   }
 
   return (
     <div className="game">
       <div className="controls">
-        <WagerInput wager={b.wager} setWager={b.setWager} disabled={b.busy} />
+        <AutoFields a={a} />
+        <WagerInput wager={b.wager} setWager={b.setWager} disabled={b.busy || a.running} />
         <div>
           <label htmlFor="target">Roll over {target.toFixed(2)}</label>
-          <input id="target" type="range" min={2} max={98} step={1} value={target} onChange={e => setTarget(+e.target.value)} />
+          <input id="target" type="range" min={2} max={98} step={1} value={target} disabled={a.running} onChange={e => setTarget(+e.target.value)} />
         </div>
         <div className="stats">
           <Stat label="Multiplier" value={x(mult)} />
           <Stat label="Win chance" value={`${(100 - target).toFixed(2)}%`} />
         </div>
-        <button className="rv-btn big-btn" onClick={roll} disabled={b.busy}>Roll</button>
+        <BetButton a={a} busy={b.busy} label="Roll" once={roll} />
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>
