@@ -5,12 +5,13 @@ import { useBet, WagerInput, Err } from './kit';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
+import { Rocket, Boom } from './crash/Rocket';
 
 const RATE = 0.1; // must match CRASH_RATE in src/games/fair.ts
 const at = (ms: number) => Math.floor(Math.exp((RATE * ms) / 1000) * 100) / 100;
 type Snap = {
   id: number; hash: string; phase: 'betting' | 'running' | 'crashed'; now: number; startsIn: number; elapsed: number;
-  point?: number; seed?: string; bets: { name: string; wager: number; cashedAt: number | null; payout: number | null }[]; history: { id: number; point: number }[];
+  point?: number; seed?: string; bets: { name: string; avatar: string | null; wager: number; cashedAt: number | null; payout: number | null }[]; history: { id: number; point: number }[];
 };
 
 export default function Crash() {
@@ -20,13 +21,14 @@ export default function Crash() {
   const [clock, setClock] = useState(0); // local time, for smooth animation between server updates
   const got = useRef({ at: 0, snap: null as Snap | null });
   const lastPhase = useRef('');
+  const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const es = new EventSource('/api/crash/stream');
     es.onmessage = e => {
       const s = JSON.parse(e.data) as Snap;
       got.current = { at: performance.now(), snap: s };
-      if (lastPhase.current === 'running' && s.phase === 'crashed') sfx.lose();
+      if (lastPhase.current === 'running' && s.phase === 'crashed') sfx.boom();
       lastPhase.current = s.phase;
       setSnap(s);
     };
@@ -73,6 +75,12 @@ export default function Crash() {
     return `${(t / maxT) * 100},${100 - ((Math.exp(RATE * t) - 1) / (maxM - 1)) * 100}`;
   });
   const crashed = snap?.phase === 'crashed';
+  // Rocket at the head of the curve, nose along its slope (measured in pixels, the chart is stretched).
+  const px = (T / maxT) * 100, py = 100 - ((m - 1) / (maxM - 1)) * 100;
+  const sw = stage.current?.clientWidth ?? 800, sh = stage.current?.clientHeight ?? 400;
+  const slope = ((RATE * Math.exp(RATE * T)) / (maxM - 1)) * sh / (sw / maxT);
+  const angle = snap?.phase === 'betting' ? -35 : -Math.atan(slope) * 180 / Math.PI;
+  const spot = (c: number) => { const t = Math.log(c) / RATE; return { left: `${(t / maxT) * 100}%`, top: `${100 - ((c - 1) / (maxM - 1)) * 100}%` }; };
   const color = crashed ? '#ff6b73' : '#9565FF';
   const canCash = snap?.phase === 'running' && mine && mine.cashedAt === null && mine.payout === null;
 
@@ -97,7 +105,7 @@ export default function Crash() {
         <p className="proof">Round {snap?.id} · hash {snap?.hash.slice(0, 12)}… {crashed && snap?.seed && <>· seed {snap.seed.slice(0, 12)}… </>}· <Link href="/fairness">Verify</Link></p>
       </div>
       <div className="crash-wrap">
-        <div className="stage crash">
+        <div className={`stage crash ${snap?.phase ?? ''}`} ref={stage}>
           <div className="history-pills">{snap?.history.map(h => <span key={h.id} className={h.point >= 2 ? 'hi' : ''}>{x(h.point)}</span>)}</div>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {snap?.phase !== 'betting' && <>
@@ -105,7 +113,19 @@ export default function Crash() {
               <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </>}
           </svg>
-          <div style={{ textAlign: 'center' }}>
+          <div className="crash-sky" aria-hidden="true">
+            {snap?.bets.filter(p => p.cashedAt && p.cashedAt <= m).slice(-8).map(p => (
+              <span key={p.name} className="crash-out" style={spot(p.cashedAt!)}>
+                {p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<b>{p.name}</b><em>{x(p.cashedAt!)}</em>
+              </span>
+            ))}
+            {crashed
+              ? <span key={snap?.id} className="crash-head" style={{ left: `${px}%`, top: `${py}%` }}><Boom /></span>
+              : <span className="crash-head" style={snap?.phase === 'betting' ? { left: '30%', top: '78%' } : { left: `${px}%`, top: `${py}%`, transform: `rotate(${angle}deg)` }}>
+                  <span className="crash-rot" style={{ transform: `rotate(${snap?.phase === 'betting' ? -35 : 0}deg)` }}><Rocket /></span>
+                </span>}
+          </div>
+          <div style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
             {snap?.phase === 'betting'
               ? <><div className="giant" style={{ fontSize: 'clamp(40px,7vw,72px)' }}>{(startsIn / 1000).toFixed(1)}s</div><p className="result-note mut">Bets are open</p></>
               : <><div className={`giant ${crashed ? 'lose-text' : ''}`}>{x(m)}</div><p className="result-note mut">{crashed ? `Crashed at ${x(m)}` : 'Climbing…'}</p></>}
@@ -117,7 +137,7 @@ export default function Crash() {
           {!snap?.bets.length && <p className="mut small">No bets yet this round.</p>}
           {snap?.bets.map(p => (
             <div key={p.name} className={`player ${p.cashedAt ? 'won' : crashed ? 'lost' : ''}`}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+              <span className="crash-name">{p.avatar ? <img src={p.avatar} alt="" /> : <i>{p.name[0]?.toUpperCase()}</i>}<span>{p.name}</span></span>
               <span className="mut">{p.cashedAt ? x(p.cashedAt) : crashed ? 'bust' : '—'}</span>
               <b className={p.cashedAt ? 'win-text' : ''}>{fmt(p.payout ?? p.wager)}</b>
             </div>

@@ -29,7 +29,6 @@ export const ORIGINALS = GAMES;
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug);
 
 /** Games with the new finished card art (frame and name baked in, public/games/<slug>.webp). The rest still use their SVG. */
-const ART: Record<string, string> = Object.fromEntries(['crash', 'duel', 'blackjack', 'mines', 'plinko', 'dice', 'limbo', 'towers'].map(s => [s, `/games/${s}.webp`]));
-ART.bullrun = '/games/bullrun-card.svg'; // drawn placeholder until there is a rendered card like the others
+const ART: Record<string, string> = Object.fromEntries(['crash', 'duel', 'blackjack', 'mines', 'plinko', 'dice', 'limbo', 'towers', 'bullrun'].map(s => [s, `/games/${s}.webp`]));
 export const POSTER_ART = new Set(Object.keys(ART));
 export const artOf = (slug: string) => ART[slug] ?? `/games/${slug}.svg`;

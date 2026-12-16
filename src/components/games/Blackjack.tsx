@@ -5,7 +5,9 @@ import { api, fmt, toUnits } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
 import { CardFace, CardBack, RANKS, SUIT_CHARS } from './blackjack/CardArt';
-import { Icon } from '../icons';
+import { Felt } from './blackjack/Felt';
+
+import { Icon, Btc } from '../icons';
 import { RTP, PAIR_UP, TRIO } from '@/games/blackjack';
 
 type Hand = { cards: number[]; bet: number; total: number; soft: boolean; done: boolean; doubled: boolean; surrendered: boolean };
@@ -192,19 +194,14 @@ export default function Blackjack() {
       <div className={`stage bj-stage ${fast ? 'fast' : ''} ${natural ? 'natural' : ''}`}>
         <p className="sr-only" aria-live="polite">{say}</p>
         <div className="bj-table">
+          <Felt />
           <div className="bj-shoe" aria-hidden="true"><div className="bj-deck"><CardBack /><CardBack /><CardBack /></div></div>
           {natural && <div key={`bj${round}`} className="bj-natural" aria-hidden="true"><b>Blackjack!</b></div>}
           {s?.done && (s.payout ?? 0) > staked && <WinCard key={round} multiplier={s.multiplier ?? 0} payout={s.payout ?? 0} />}
-          <div className="bj-print" aria-hidden="true">
-            <b>Blackjack pays 3 to 2</b>
-            <span>Dealer stands on all 17s</span>
-            <b>Insurance pays 2 to 1</b>
-          </div>
 
           <div className="bj-dealer">
             <div className="bj-hand-row">
               <div className="bj-cards">
-                {!v && <><i className="bj-slot" /><i className="bj-slot" /></>}
                 {/* one list, so the hole card stays the same element and turns over where it lies */}
                 {v && (v.over ? v.dealer : [v.dealer[0], undefined]).map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />)}
               </div>
@@ -223,12 +220,11 @@ export default function Blackjack() {
                 <div key={hi} className={`bj-spot ${active ? 'active' : ''} ${o ? o[1] : ''}`}>
                   <div className="bj-hand-row">
                     <div className="bj-cards">
-                      {!h && <><i className="bj-slot" /><i className="bj-slot" /></>}
                       {h?.cards.map((c, i) => <Card key={`${round}-p${hi}-${i}`} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
                     </div>
                     {sh && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{sh.soft && sh.total < 21 ? `${sh.total - 10}/${sh.total}` : sh.total}</span>}
                   </div>
-                  <span className="bj-bet"><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span><i className="bj-chip" /></span>
+                  <span className="bj-bet"><Btc size={14} /><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span></span>
                   {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · ${fmt(paid)}` : ''}</span>}
                 </div>
               );
@@ -262,7 +258,7 @@ export default function Blackjack() {
                 <button className="bj-act" onClick={() => act('stand')} disabled={!can.stand || b.busy}><Icon name="stand" />Stand</button>
                 <button className="bj-act" onClick={() => act('split')} disabled={!can.split || b.busy}><Icon name="split" />Split</button>
                 <button className="bj-act" onClick={() => act('double')} disabled={!can.double || b.busy}><Icon name="double" />Double</button>
-                <button className="bj-act small" onClick={() => act('surrender')} disabled={!can.surrender || b.busy} title="Surrender: give up and get half your bet back (R)"><Icon name="surrender" size={16} />Surrender</button>
+                <button className="bj-act small" onClick={() => act('surrender')} disabled={!can.surrender || b.busy} title="Surrender: give up and get half your bet back (R)"><Icon name="surrender" size={16} />Surrender{can.surrender && v ? <small>+{fmt(Math.floor(v.wager / 2))}</small> : null}</button>
               </div>
             )}
         </div>

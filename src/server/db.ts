@@ -16,6 +16,13 @@ CREATE TABLE IF NOT EXISTS users (
   refilled_at INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS mission_claims (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  day INTEGER NOT NULL,
+  mission TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, day, mission)
+);
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -122,6 +129,7 @@ const ADDED_COLUMNS: [string, string, string][] = [
   ['users', 'password_hash', 'TEXT'],
   ['users', 'paused_until', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'wagered', 'INTEGER NOT NULL DEFAULT 0'], // total units staked, for levels
+  ['users', 'xp', 'INTEGER NOT NULL DEFAULT 0'], // mission rewards in units; level = wagered + xp
   ['chat', 'kind', "TEXT NOT NULL DEFAULT 'msg'"], // msg | win | tip | rain
   ['chat', 'meta', 'TEXT'],
   ['users', 'avatar_at', 'INTEGER NOT NULL DEFAULT 0'], // 0 = no profile picture; else its version, for cache busting
@@ -137,9 +145,11 @@ function dbPath() {
   if (process.env.VERCEL) return '/tmp/rival.db';
   return 'data/rival.db';
 }
-// shortcut: one sqlite file copied through a private Vercel Blob; two writes at once, last upload wins. Move to Postgres for more than a couple of players.
+// shortcut: one sqlite file copied through a private Vercel Blob. Saves are conditional on the blob's ETag, so a request that raced another
+// is redone on fresh data instead of overwriting it; fine for a class, move to Postgres for real traffic.
 const share = () => !!process.env.VERCEL && !!process.env.BLOB_READ_WRITE_TOKEN && process.env.RIVAL_DB !== ':memory:';
 let dirty = false;
+let etag: string | undefined; // of the blob this instance last loaded or saved
 
 function open() {
   const path = dbPath();
@@ -184,11 +194,14 @@ const BLOB = 'rival.db';
 
 /** Pulls the shared database onto this instance. A missing blob just means this is the first account. */
 export async function loadSharedDb() {
-  if (!share() || dirty) return;
+  if (!share()) return;
+  dirty = false; // anything unsaved from an earlier request is dropped: the blob is the truth
   try {
     const { get, BlobNotFoundError } = await import('@vercel/blob');
     const res = await get(BLOB, { access: 'private', useCache: false }).catch(e => { if (e instanceof BlobNotFoundError) return null; throw e; });
-    if (!res || res.statusCode !== 200 || !res.stream) return;
+    if (!res) { etag = undefined; return; }
+    if (res.statusCode !== 200 || !res.stream) return;
+    etag = res.blob.etag;
     const path = dbPath();
     reopen();
     rmSync(path + '-wal', { force: true });
@@ -197,18 +210,27 @@ export async function loadSharedDb() {
   } catch (e) { console.error('db load', e); }
 }
 
-/** Uploads the database after a write so the next instance still has the account. */
-export async function saveSharedDb() {
-  if (!share() || !dirty) return;
+/**
+ * Uploads the database after a write so the next instance still has it. Only if nobody saved since we loaded:
+ * returns false when another instance got there first, and the caller redoes the request on the newer copy.
+ */
+export async function saveSharedDb(): Promise<boolean> {
+  if (!share() || !dirty) return true;
+  const { put, BlobPreconditionFailedError } = await import('@vercel/blob');
   try {
-    const { put } = await import('@vercel/blob');
     connection().exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    await put(BLOB, readFileSync(/*turbopackIgnore: true*/ dbPath()), {
-      access: 'private', addRandomSuffix: false, allowOverwrite: true,
+    const r = await put(BLOB, readFileSync(/*turbopackIgnore: true*/ dbPath()), {
+      access: 'private', addRandomSuffix: false, allowOverwrite: true, ...(etag ? { ifMatch: etag } : {}),
       contentType: 'application/octet-stream', cacheControlMaxAge: 60,
     });
+    etag = r.etag;
     dirty = false;
-  } catch (e) { console.error('db save', e); }
+    return true;
+  } catch (e) {
+    if (e instanceof BlobPreconditionFailedError) { dirty = false; return false; }
+    console.error('db save', e);
+    return true;
+  }
 }
 
 /** Runs fn in one write transaction; any throw rolls everything back. */

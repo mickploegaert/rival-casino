@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useWallet } from './Wallet';
 import { Icon } from './icons';
-import { bgOf, SLOTS, slotBySymbol } from '@/lib/slots';
+import { bgOf, SLOTS, slotBySymbol, thumbOf } from '@/lib/slots';
 
 /**
  * Full-bleed key art behind the top bar: public/background.png, served as AVIF/WebP in two sizes
@@ -46,14 +46,19 @@ const VOL = ['', 'Low', 'Low', 'Medium', 'High', 'Very high'];
 /** A different slot leads every week (weeks counted from 1 Jan 1970, so everyone sees the same one). */
 const weekPick = () => Math.floor(Date.now() / (7 * 86_400_000)) % PROMOS.length;
 
+/** The full game tile, title included (never cropped). Pragmatic also has a wide background for the banner. */
+const poster = (p: Promo) => { const g = slotBySymbol(p.s); return g ? thumbOf(g) : p.img; };
+const wide = (p: Promo) => p.img !== poster(p);
+
 function Spotlight() {
   const lead = PROMOS[weekPick()];
   const rest = PROMOS.filter(p => p !== lead);
   const g = slotBySymbol(lead.s);
   return (
     <div className="spot">
-      <Link href={lead.href} className="spot-lead" style={{ '--tone': lead.tone } as React.CSSProperties}>
+      <Link href={lead.href} className={`spot-lead ${wide(lead) ? 'wide' : ''}`} style={{ '--tone': lead.tone } as React.CSSProperties}>
         <img className="spot-bg" src={lead.img} alt="" />
+        <img className="spot-poster" src={poster(lead)} alt="" />
         <span className="spot-copy">
           <small className="spot-week"><Icon name="star" size={14} />Slot of the week</small>
           <small className="spot-studio">{lead.tag}</small>
@@ -70,8 +75,9 @@ function Spotlight() {
       <div className="spot-tiles">
         {rest.map(p => (
           <Link key={p.key} href={p.href} className="spot-tile" style={{ '--tone': p.tone } as React.CSSProperties}>
-            <img src={p.img} alt="" loading="lazy" />
-            <span><small>{p.tag}</small><b>{p.title}</b><span>{p.text}</span></span>
+            <img className="spot-tile-bg" src={poster(p)} alt="" loading="lazy" />
+            <span className="spot-tile-copy"><small>{p.tag}</small><b>{p.title}</b><span>{p.text}</span><em>Play <Icon name="chevron" size={12} /></em></span>
+            <img className="spot-tile-poster" src={poster(p)} alt="" loading="lazy" />
           </Link>
         ))}
       </div>

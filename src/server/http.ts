@@ -10,7 +10,7 @@ export async function currentUser() {
 
 /** Wraps a route: same-origin check on writes, user errors as 400, everything else as a logged 500. */
 export function route(fn: (req: Request, user: User | null) => unknown, needsUser = true) {
-  return async (req: Request) => {
+  const once = async (req: Request) => {
     try {
       await loadSharedDb();
       const origin = req.headers.get('origin');
@@ -23,8 +23,13 @@ export function route(fn: (req: Request, user: User | null) => unknown, needsUse
       if (e instanceof UserError) return Response.json({ error: e.message }, { status: 400 });
       console.error(e);
       return Response.json({ error: 'Something went wrong' }, { status: 500 });
-    } finally {
-      await saveSharedDb();
+    }
+  };
+  return async (req: Request) => {
+    // Another instance saved while we worked: redo the request on its copy (the body can be read only once, so replay a clone).
+    for (let attempt = 0; ; attempt++) {
+      const res = await once(attempt < 3 ? req.clone() : req);
+      if ((await saveSharedDb()) || attempt >= 3) return res;
     }
   };
 }

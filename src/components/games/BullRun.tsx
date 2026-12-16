@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useBet, WagerInput, Proof, Err, ProfitField, WinCard, Recent } from './kit';
+import { Market, type Pt, type Pos } from './bullrun/Market';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
@@ -9,38 +10,103 @@ type Run = { wager: number; leverage: number; up: boolean; target: number; tick:
 type Res = Partial<Run> & { done: boolean; balance?: number; payout?: number; multiplier?: number; nonce?: number; bust?: boolean };
 
 const LEVS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000];
+const TICK = 250; // ms, as BULL_TICK_MS on the server
+const step = (p: number) => p * (1 + (Math.random() * 2 - 1) * 0.005); // same size of move as a real round
+const NEWS = {
+  up: ['Elon tweets a picture of a bull. Nobody knows why.', 'Analysts: "Number go up." More at 11.', 'A pigeon in Wall Street lands on the buy button.', 'Your uncle just called it a "safe investment".', 'Intern accidentally buys everything.'],
+  down: ['Fed chair sneezes during press conference.', 'Someone found out it is all play money.', 'Whale sells to buy a slightly bigger boat.', 'Analysts: "Number go down." Shocked faces all round.', 'A cat walked across the trading desk keyboard.'],
+  flat: ['Market takes a nap. Do not wake it.', 'Traders stare at the screen. The screen stares back.', 'Rumour: the chart is just vibes.', 'Nothing happened. Stay tuned.'],
+};
+
+/** History so the chart is already full when the page opens (decorative between bets; each bet's path comes from the server). */
+function history(): Pt[] {
+  const now = Date.now(), out: Pt[] = [];
+  let p = 1000 + Math.random() * 500;
+  for (let i = 140; i >= 0; i--) { out.push({ t: now - i * TICK, p }); p = step(p); }
+  return out;
+}
 
 export default function BullRun() {
   const b = useBet();
   const [lev, setLev] = useState(10);
   const [target, setTarget] = useState('');
   const [run, setRun] = useState<Run | null>(null);
-  const [end, setEnd] = useState<(Res & { path: number[] }) | null>(null);
+  const [end, setEnd] = useState<Res | null>(null);
   const [nonce, setNonce] = useState<number>();
   const [recent, setRecent] = useState<{ id: number; v: string; win: boolean }[]>([]);
+  const [price, setPrice] = useState<[number, number]>([0, 0]); // last, previous
+  const [news, setNews] = useState<{ id: number; text: string; mood: 'up' | 'down' | 'flat' } | null>(null);
+  const feed = useRef<Pt[]>([]);
+  const pos = useRef<Pos | null>(null);
+  const map = useRef<{ entryT: number; base: number; p0: number; seen: number } | null>(null);
   const runRef = useRef<Run | null>(null);
   runRef.current = run;
+  const busyRef = useRef(false);
+  busyRef.current = b.busy;
+
+  const push = (q: Pt) => { const f = feed.current; f.push(q); if (f.length > 600) f.splice(0, f.length - 600); setPrice(([l]) => [q.p, l || q.p]); };
+
+  /** Lays the server's ticks onto the live chart, starting from the price on screen when the bet opened. */
+  function sync(r: Res, d: Res = r) {
+    if (!r.path?.length) return;
+    let m = map.current;
+    if (!m) {
+      const entryT = Date.now() - (r.tick ?? 0) * TICK;
+      const f = feed.current;
+      while (f.length > 1 && f[f.length - 1].t >= entryT) f.pop(); // idle ticks after the entry give way to the real ones
+      m = map.current = { entryT, base: f[f.length - 1]?.p ?? 1000, p0: r.path[0], seen: 0 };
+      f[f.length - 1].t = entryT - 1;
+    }
+    for (let i = m.seen; i < r.path.length; i++) push({ t: m.entryT + i * TICK, p: (m.base * r.path[i]) / m.p0 });
+    m.seen = r.path.length;
+    const L = d.leverage ?? lev, up = d.up ?? true, dir = up ? 1 : -1, tg = d.target ?? 0;
+    pos.current = {
+      entryT: m.entryT, entry: m.base, up, lev: L,
+      bust: m.base * (1 - dir / L), target: tg ? m.base * (1 + (dir * (tg / 0.99 - 1)) / L) : 0,
+      label: `${up ? 'Long' : 'Short'} ${L}× · ${r.bust ? 'Bust' : x(r.multiplier ?? 0)}`,
+      endT: r.done ? m.entryT + (r.path.length - 1) * TICK : undefined,
+    };
+  }
 
   function settle(r: Res) {
-    const last = runRef.current;
+    sync(r, { ...runRef.current, ...r });
+    map.current = null;
     setRun(null);
-    setEnd({ ...r, path: r.path ?? last?.path ?? [] });
+    setEnd(r);
     if (r.balance !== undefined) b.wallet.setBalance(r.balance);
     const m = r.multiplier ?? 0;
     setRecent(l => [{ id: Date.now(), v: r.bust ? 'Bust' : x(m), win: m > 1 }, ...l].slice(0, 8));
     if (r.bust) sfx.boom(); else if (m > 1) { sfx.win(); showWin('bullrun', m, r.payout ?? 0); } else sfx.lose();
   }
-  const apply = (r: Res | null) => { if (!r) return; if (r.nonce !== undefined) setNonce(r.nonce); if (r.done) settle(r); else setRun(r as Run); };
+  const apply = (r: Res | null) => { if (!r) return; if (r.nonce !== undefined) setNonce(r.nonce); if (r.done) settle(r); else { sync(r); setRun(r as Run); } };
 
-  useEffect(() => { api<{ round: Run | null }>('/api/play?game=bullrun').then(r => r.round && setRun(r.round)).catch(() => {}); }, []);
+  useEffect(() => {
+    feed.current = history();
+    const f = feed.current;
+    setPrice([f[f.length - 1].p, f[f.length - 2].p]);
+    api<{ round: Run | null }>('/api/play?game=bullrun').then(r => r.round && apply({ ...r.round, done: false })).catch(() => {});
+    // between bets the market keeps moving on screen (decorative); during a bet only server ticks are drawn
+    const idle = setInterval(() => { if (!map.current && !busyRef.current) push({ t: Date.now(), p: step(feed.current[feed.current.length - 1].p) }); }, TICK);
+    return () => clearInterval(idle);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Funny headlines that react to the last two seconds (they never know what comes next).
+  useEffect(() => {
+    const id = setInterval(() => {
+      const f = feed.current; if (f.length < 9) return;
+      const mv = f[f.length - 1].p / f[f.length - 9].p - 1;
+      const mood = mv > 0.004 ? 'up' : mv < -0.004 ? 'down' : 'flat';
+      setNews({ id: Date.now(), mood, text: NEWS[mood][Math.floor(Math.random() * NEWS[mood].length)] });
+    }, 6500);
+    return () => clearInterval(id);
+  }, []);
+
   // While a bet is open, ask the server for the ticks that have happened (it never sends future ones).
   const open = !!run;
   useEffect(() => {
     if (!open) return;
     let stop = false;
-    const id = setInterval(() => {
-      api<Res>('/api/play', { game: 'bullrun', action: 'poll' }).then(r => { if (!stop) apply(r); }).catch(() => {});
-    }, 250);
+    const id = setInterval(() => { api<Res>('/api/play', { game: 'bullrun', action: 'poll' }).then(r => { if (!stop) apply(r); }).catch(() => {}); }, TICK);
     return () => { stop = true; clearInterval(id); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,11 +114,10 @@ export default function BullRun() {
     sfx.click();
     const t = parseFloat(target);
     const r = await b.send<Res>({ game: 'bullrun', action: 'start', wager: b.units, leverage: lev, dir: up ? 'up' : 'down', ...(t >= 1.01 ? { target: t } : {}) });
-    if (r) { setEnd(null); if (r.balance !== undefined) b.wallet.setBalance(r.balance); apply(r); }
+    if (r) { setEnd(null); map.current = null; if (r.balance !== undefined) b.wallet.setBalance(r.balance); apply(r); }
   }
   async function sell() { sfx.click(); apply(await b.send<Res>({ game: 'bullrun', action: 'cashout' })); }
 
-  // Space sells an open bet.
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || !runRef.current || (e.target as HTMLElement).closest('input, textarea, select, button')) return;
@@ -62,14 +127,8 @@ export default function BullRun() {
     return () => removeEventListener('keydown', on);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = run ?? (end ? { ...end, leverage: end.leverage ?? lev, up: end.up ?? true, target: end.target ?? 0 } : null);
-  const path = shown?.path ?? [1000];
-  const p0 = path[0], last = path[path.length - 1];
-  const L = shown?.leverage ?? lev, up = shown?.up ?? true;
-  const bust = p0 * (1 - (up ? 1 : -1) / L);
-  const move = (last / p0 - 1) * 100;
-  const mult = run ? run.multiplier : end?.multiplier ?? 0.99;
-
+  const [last, prev] = price;
+  const rising = last >= prev;
   return (
     <div className="game">
       <div className="controls">
@@ -95,44 +154,19 @@ export default function BullRun() {
       </div>
 
       <div className={`stage bull-stage ${end?.bust ? 'bust' : ''}`}>
-        <Recent items={recent} />
         <div className="bull-head">
-          <span className="bull-price">{last.toFixed(2)}</span>
-          <span className={`bull-move ${move >= 0 ? 'up' : 'down'}`}>{move >= 0 ? '▲' : '▼'} {Math.abs(move).toFixed(2)}%</span>
-          {shown && <span className={`bull-pos ${up ? 'up' : 'down'}`}>{up ? 'Long' : 'Short'} {L}× · {x(mult)}</span>}
+          <span className={`bull-price ${rising ? 'up' : 'down'}`}><i>{rising ? '↑' : '↓'}</i>{last.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          {run && <span className={`bull-pos ${run.up ? 'up' : 'down'}`}>{run.up ? 'Long' : 'Short'} {run.leverage}× · <b>{x(run.multiplier)}</b></span>}
           {run && <span className="bull-clock">{Math.max(0, Math.ceil(((run.ticks - run.tick) * run.tickMs) / 1000))}s</span>}
+          <Recent items={recent} />
         </div>
-        <Chart path={path} ticks={shown && 'ticks' in shown && shown.ticks ? shown.ticks : 120} entry={p0} bust={shown ? bust : 0} up={up} target={shown?.target ? p0 * (1 + (up ? 1 : -1) * (shown.target / 0.99 - 1) / L) : 0} />
-        {end && !end.bust && (end.multiplier ?? 0) > 1 && <WinCard key={nonce} multiplier={end.multiplier ?? 0} payout={end.payout ?? 0} />}
-        {end?.bust && <div className="bull-liq" key={nonce}>Liquidated</div>}
+        <div className="bull-board">
+          <Market feed={feed} pos={pos} />
+          {news && <p key={news.id} className={`bull-news ${news.mood}`}><b>BREAKING</b>{news.text}</p>}
+          {end && !end.bust && (end.multiplier ?? 0) > 1 && <WinCard key={nonce} multiplier={end.multiplier ?? 0} payout={end.payout ?? 0} />}
+          {end?.bust && <div className="bull-liq" key={nonce}>Liquidated</div>}
+        </div>
       </div>
     </div>
-  );
-}
-
-/** The price line: entry (dashed), bust level (red) and the auto sell level (green), scaled to fit. */
-function Chart({ path, ticks, entry, bust, up, target }: { path: number[]; ticks: number; entry: number; bust: number; up: boolean; target: number }) {
-  const W = 800, H = 380, pad = 24;
-  const vals = [...path, entry, ...(bust && Math.abs(bust / entry - 1) < 0.08 ? [bust] : []), ...(target && Math.abs(target / entry - 1) < 0.08 ? [target] : [])];
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  const span = Math.max(hi - lo, entry * 0.004);
-  lo -= span * 0.15; hi += span * 0.15;
-  const X = (i: number) => (i / ticks) * (W - pad * 2) + pad;
-  const Y = (p: number) => H - pad - ((p - lo) / (hi - lo)) * (H - pad * 2);
-  const line = path.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(' ');
-  const last = path[path.length - 1];
-  const green = up ? last >= entry : last <= entry;
-  const inView = (p: number) => p > lo && p < hi;
-  return (
-    <svg className={`bull-chart ${green ? 'good' : 'bad'}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Price ${last.toFixed(2)}`}>
-      <defs><linearGradient id="bull-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".28" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-      {[0.25, 0.5, 0.75].map(f => <line key={f} x1={pad} x2={W - pad} y1={pad + f * (H - pad * 2)} y2={pad + f * (H - pad * 2)} className="bull-grid" />)}
-      <line x1={pad} x2={W - pad} y1={Y(entry)} y2={Y(entry)} className="bull-entry" />
-      {bust > 0 && inView(bust) && <><line x1={pad} x2={W - pad} y1={Y(bust)} y2={Y(bust)} className="bull-bustline" /><text x={W - pad} y={Y(bust) - 6} className="bull-label bad" textAnchor="end">Bust {bust.toFixed(2)}</text></>}
-      {target > 0 && inView(target) && <><line x1={pad} x2={W - pad} y1={Y(target)} y2={Y(target)} className="bull-targetline" /><text x={W - pad} y={Y(target) - 6} className="bull-label good" textAnchor="end">Auto sell</text></>}
-      {path.length > 1 && <polygon points={`${X(0)},${H - pad} ${line} ${X(path.length - 1)},${H - pad}`} fill="url(#bull-fill)" />}
-      <polyline points={line} className="bull-line" />
-      <circle cx={X(path.length - 1)} cy={Y(last)} r="6" className="bull-dot" />
-    </svg>
   );
 }

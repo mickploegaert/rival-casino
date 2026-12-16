@@ -47,7 +47,7 @@ function BetTable({ url, game }: { url: string; game?: string }) {
   );
 }
 
-const TABS = [['mine', 'My bets'], ['all', 'All bets'], ['high', 'High rollers'], ['race', 'Race leaderboard']] as const;
+const TABS = [['mine', 'My bets'], ['all', 'All bets'], ['high', 'High rollers'], ['top', 'Top wins today'], ['race', 'Race leaderboard']] as const;
 const URLS = { mine: '/api/bets?mine', all: '/api/bets', high: '/api/bets?high' };
 
 /** Bet feed with tabs; on a game page `game` narrows My bets to that game. */
@@ -56,11 +56,11 @@ export function BetsBoard({ game }: { game?: string }) {
   return (
     <div className="panel">
       <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
-        {TABS.map(([k, l]) => (
+        {TABS.filter(([k]) => k !== 'top' || game).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {tab === 'race' ? <LeaderList /> : <BetTable url={URLS[tab]} game={tab === 'mine' ? game : undefined} />}
+      {tab === 'race' ? <LeaderList /> : <BetTable url={tab === 'top' ? `/api/missions?top=${game}` : URLS[tab]} game={tab === 'mine' ? game : undefined} />}
     </div>
   );
 }

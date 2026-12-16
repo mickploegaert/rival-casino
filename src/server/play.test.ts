@@ -279,3 +279,18 @@ test('bull run: only past ticks are shown, cash out pays the value at the server
   assert.ok(end.tick <= 120);
   assert.throws(() => play(u.id, { game: 'bullrun', action: 'start', wager: 1000, leverage: 5000, dir: 'up' }, t0), /leverage/);
 });
+
+test('daily missions count today\'s bets and pay XP once', async () => {
+  const { missions, claim, today } = await import('./missions.ts');
+  const u = user('missiontester');
+  const now = Date.now();
+  const m = today(now).list[0];
+  assert.equal(new Set(today(now).list.map(x => x.id)).size, 3);
+  assert.throws(() => claim(u.id, m.id, now), /Not finished/);
+  const ins = db.prepare('INSERT INTO bets (user_id, game, wager, payout, multiplier, detail, seed_hash, client_seed, nonce, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+  for (let i = 0; i < m.need; i++) ins.run(u.id, m.game ?? 'dice', 100, 5000, 50, '{}', 'h', 'c', i, now); // a 50× win satisfies every kind
+  assert.equal(missions(u.id, now).list.find(x => x.id === m.id)!.have, m.need);
+  claim(u.id, m.id, now);
+  assert.equal((db.prepare('SELECT xp FROM users WHERE id = ?').get(u.id) as { xp: number }).xp, m.xp * 100);
+  assert.throws(() => claim(u.id, m.id, now), /Already/);
+});

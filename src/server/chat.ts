@@ -21,7 +21,7 @@ type Row = { id: number; uid: number; avatar_at: number; name: string; text: str
 export type Msg = Omit<Row, 'meta' | 'wagered' | 'uid' | 'avatar_at'> & { meta: Record<string, unknown> | null; level: number; color: string; avatar: string | null };
 
 export function messages(after = 0): Msg[] {
-  const rows = db.prepare(`SELECT c.id, u.id AS uid, u.avatar_at, u.name, c.text, c.kind, c.meta, u.wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
+  const rows = db.prepare(`SELECT c.id, u.id AS uid, u.avatar_at, u.name, c.text, c.kind, c.meta, u.wagered + u.xp AS wagered, c.reply_to, ru.name AS reply_name, r.text AS reply_text, c.created_at
     FROM chat c JOIN users u ON u.id = c.user_id
     LEFT JOIN chat r ON r.id = c.reply_to AND r.hidden = 0 LEFT JOIN users ru ON ru.id = r.user_id
     WHERE c.hidden = 0 AND c.id > ? ORDER BY c.id DESC LIMIT 50`).all(after) as Row[];

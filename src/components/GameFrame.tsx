@@ -1,4 +1,5 @@
 'use client';
+import { Missions } from './Missions';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { GameView } from './games/GameView';
@@ -84,6 +85,7 @@ export function GameFrame({ slug }: { slug: string }) {
           ))}
         </aside>
       </div>
+      <Missions />
       <BetsBoard game={slug} />
     </div>
   );

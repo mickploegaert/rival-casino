@@ -7,12 +7,31 @@ import { showWin } from '@/lib/winToast';
 
 type Res = { you: number; rival: number; multiplier: number; payout: number; balance: number; nonce: number };
 
+// 3D die: which pips each face shows (cells 0-8 of a 3x3 grid), and the turn that brings a face to the front.
+const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+const FACE_TURN = ['rotateX(0deg) rotateY(0deg)', 'rotateY(-90deg)', 'rotateY(180deg)', 'rotateY(90deg)', 'rotateX(-90deg)', 'rotateX(90deg)'];
+const faceOf = (roll: number) => Math.min(5, Math.floor((roll / 100) * 6)); // cosmetic; the roll itself decides
+function Die({ roll, rolling, tone }: { roll: number | null; rolling: boolean; tone: string }) {
+  return (
+    <div className={`die3d ${rolling ? 'rolling' : ''}`} style={{ '--tone': tone } as React.CSSProperties}>
+      <div className="die-cube" style={rolling || roll === null ? undefined : { transform: `rotateX(-16deg) rotateY(20deg) ${FACE_TURN[faceOf(roll)]}` }}>
+        {PIPS.map((p, f) => <div key={f} className={`die-face f${f + 1}`}>{Array.from({ length: 9 }, (_, c) => <i key={c} className={p.includes(c) ? 'pip' : ''} />)}</div>)}
+      </div>
+    </div>
+  );
+}
+const EMOTES = ['GG', '😂', '😭', '🔥', '😎'];
+const RIVAL_SAYS = { win: ['EZ 😎', 'Too slow!', 'GG, try again'], lose: ['Lucky… 😤', 'Rematch!', 'GG 🤝'], tie: ['Again!', '🤝', 'Spooky…'] };
+const pick = (l: string[]) => l[Math.floor(Math.random() * l.length)];
+
 function HouseDuel() {
   const b = useBet();
   const [res, setRes] = useState<Res | null>(null);
   const [shown, setShown] = useState<[number, number]>([0, 0]);
   const [settled, setSettled] = useState(true);
+  const [bubbles, setBubbles] = useState<{ you?: string; rival?: string; id: number }>({ id: 0 });
   const raf = useRef(0);
+  const say = (who: 'you' | 'rival', text: string) => setBubbles(bu => ({ ...bu, [who]: text, id: bu.id + 1 }));
 
   async function fight() {
     sfx.click();
@@ -22,16 +41,19 @@ function HouseDuel() {
     b.wallet.hold(r.payout);
     setRes(r);
     setSettled(false);
+    setBubbles(bu => ({ id: bu.id + 1 }));
     const t0 = performance.now();
     let lastTick = 0;
     cancelAnimationFrame(raf.current);
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / 900);
+      const p = Math.min(1, (now - t0) / 1400);
       const e = 1 - (1 - p) ** 3;
       setShown([r.you * e, r.rival * e]);
       if (now - lastTick > 70) { sfx.tick(); lastTick = now; }
       if (p < 1) raf.current = requestAnimationFrame(step);
-      else { setSettled(true); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
+      else {
+        setSettled(true);
+        setBubbles(bu => ({ id: bu.id + 1, rival: pick(r.you > r.rival ? RIVAL_SAYS.lose : r.you < r.rival ? RIVAL_SAYS.win : RIVAL_SAYS.tie) })); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
   }
@@ -48,16 +70,28 @@ function HouseDuel() {
         <p className="mut small">You and the house rival each roll 0–100 from your seeds. Higher roll wins.</p>
         <Proof nonce={res?.nonce} />
       </div>
-      <div className="stage">
-        <div style={{ display: 'grid', gap: 24, justifyItems: 'center', width: '100%' }}>
-          <div className="duel">
-            <div className={`fighter ${youLead ? 'lead' : ''}`}><div className="giant">{shown[0].toFixed(2)}</div><p>You</p></div>
-            <span className="vs">VS</span>
-            <div className={`fighter ${rivalLead ? 'lead' : ''}`}><div className="giant">{shown[1].toFixed(2)}</div><p>Rival</p></div>
-          </div>
-          <p className={`result-note ${youLead ? 'win-text' : rivalLead ? 'lose-text' : 'mut'}`}>
-            {res && settled ? (youLead ? 'You take it. 1.98×' : rivalLead ? 'The rival wins this one.' : 'Dead heat. Stake returned.') : 'Who rolls higher?'}
-          </p>
+      <div className="stage arena">
+        <div className="arena-row">
+          {([['you', b.wallet.me?.name ?? 'You', b.wallet.me?.avatar ?? null, youLead, rivalLead, shown[0], res?.you, '#9565FF'],
+             ['rival', 'The Rival', '/games/duel.webp', rivalLead, youLead, shown[1], res?.rival, '#ff4d6d']] as const).map(([who, name, av, won, lost, val, roll, tone]) => (
+            <div key={who} className={`arena-side ${who} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`} style={{ '--tone': tone } as React.CSSProperties}>
+              <div className="arena-av">
+                {won && <span className="arena-crown" aria-hidden="true">👑</span>}
+                {bubbles[who] && <span key={bubbles.id} className="arena-bubble">{bubbles[who]}</span>}
+                {av ? <img src={av} alt="" className={who === 'rival' ? 'rival-face' : ''} /> : <i>{name[0]?.toUpperCase()}</i>}
+              </div>
+              <b className="arena-name">{name}</b>
+              <Die roll={roll ?? null} rolling={!settled} tone={tone} />
+              <div className="arena-roll">{val.toFixed(2)}</div>
+            </div>
+          ))}
+          <span className="arena-vs" aria-hidden="true">VS</span>
+        </div>
+        <p className={`result-note ${youLead ? 'win-text' : rivalLead ? 'lose-text' : 'mut'}`}>
+          {res && settled ? (youLead ? 'You take it. 1.98×' : rivalLead ? 'The rival wins this one.' : 'Dead heat. Stake returned.') : settled ? 'Who rolls higher?' : 'Rolling…'}
+        </p>
+        <div className="arena-emotes" role="group" aria-label="Send an emote">
+          {EMOTES.map(e => <button key={e} type="button" disabled={!res || !settled} onClick={() => { say('you', e); setTimeout(() => say('rival', pick(['😤', '🤡', 'lol', '👀', 'GG'])), 700); }}>{e}</button>)}
         </div>
       </div>
     </div>
