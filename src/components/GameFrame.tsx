@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { useWallet } from './Wallet';
 import { useStats } from './Stats';
 import { api, fmt } from '@/lib/client';
-import { GAMES, gameBySlug } from '@/lib/games';
+import { GAMES, gameBySlug, artOf } from '@/lib/games';
 import { isMuted, setMuted } from '@/lib/sound';
 import { getFavs, toggleFav } from '@/lib/favorites';
 
@@ -57,7 +57,7 @@ export function GameFrame({ slug }: { slug: string }) {
       <div className="game-below">
         <section className="panel game-info">
           <div className="info-head">
-            <img src={`/games/${slug}.svg`} alt="" className="info-art" />
+            <img src={artOf(slug)} alt="" className="info-art" />
             <div>
               <h1>{g.name}</h1>
               <p className="mut small">RIVAL Originals · <span className="dot" />{playing[slug] ?? 0} playing</p>
@@ -79,7 +79,7 @@ export function GameFrame({ slug }: { slug: string }) {
           <h3>Games for you</h3>
           {others.map(o => (
             <Link key={o.slug} href={`/games/${o.slug}`} className="for-you-row">
-              <img src={`/games/${o.slug}.svg`} alt="" /><span><b>{o.name}</b><small>{o.rtp}% RTP · {playing[o.slug] ?? 0} playing</small></span>
+              <img src={artOf(o.slug)} alt="" /><span><b>{o.name}</b><small>{o.rtp}% RTP · {playing[o.slug] ?? 0} playing</small></span>
             </Link>
           ))}
         </aside>
@@ -89,7 +89,7 @@ export function GameFrame({ slug }: { slug: string }) {
   );
 }
 
-function Follow({ slug }: { slug: string }) {
+export function Follow({ slug }: { slug: string }) {
   const [on, setOn] = useState(false);
   useEffect(() => setOn(getFavs().includes(slug)), [slug]);
   return <button type="button" className={`follow ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setOn(toggleFav(slug))}><Icon name="star" size={16} />{on ? 'Favourite' : 'Add to favourites'}</button>;

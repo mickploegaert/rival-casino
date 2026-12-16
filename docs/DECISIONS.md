@@ -98,3 +98,13 @@ Each round gets a fresh 6-deck shoe, Fisher-Yates shuffled from the seed stream,
 
 ## 18. Players: unlimited refills, levels, tips, rain
 Refill always adds 10,000 play credits (rate limited). Levels come from total wagered (`xpFor(level) = 1000·(level−1)²` credits), with six tiers that colour the avatar border. Tips and rain move play money through the ledger; rain splits equally over up to 25 people who chatted in the last 15 minutes. Big wins (10× and at least 50 credits) post a ticker line in chat.
+
+## 17. Pragmatic Play demos straight from the studio, SlotsLaunch removed
+The owner has permission to use the Pragmatic Play demo games from pragmaticplay.fun. SlotsLaunch never worked on the development network, so it is removed (routes, proxy, signing; see git history before this change). The full released catalogue sits in `src/lib/pragmatic.json` and each game page frames `/api/slots/<symbol>`, which accepts only symbols from the catalogue and redirects to `demogamesfree.pragmaticplay.net/hub-demo/openGame.do` with the same query the studio's own site uses. The iframe is sandboxed (no top navigation) and sends no referrer. This replaces the "no iframe-embedded provider games" rule in decision 5 and the last sentence of decision 16 for Pragmatic Play only. The demos use the studio's play money; RIVAL credits are never involved.
+
+
+## 18. Nolimit City demos, same setup as Pragmatic Play
+The owner arranged permission with Nolimit City as well. `scripts/nolimit-catalogue.mjs` reads the public game pages listed in nolimitcity.com's sitemap and writes `src/lib/nolimit.json` (released slots with a demo only). `/api/slots/<tableId>` redirects to `demo.nolimitcdn.com/loader/game-loader.html` with the query their own `nolimit.js` builds for the `demo` environment and operator `FANPAGE_DEMO` (what their fan site uses; `nolimitcity` answers "game not enabled"). Their private CMS API is not used.
+
+## 19. Hacksaw Gaming demos
+Permission arranged by the owner, same setup as decisions 17 and 18. `scripts/hacksaw-catalogue.mjs` reads hacksawgaming.com/games/slots (name, id, thumbnail, volatility) and each game page for the max win; Hacksaw publishes no RTP or release date, so those stay empty rather than guessed. `/api/slots/<id>` reads the game's `version.json` and redirects to `static-live.hacksawgaming.com/<id>/<version>/index.html` with the demo query their launcher script builds (`partner=demo`, `mode=2`, the `rgs-demo` API).

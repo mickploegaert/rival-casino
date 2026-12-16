@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GAMES } from '@/lib/games';
+import { GAMES, artOf } from '@/lib/games';
 import { Icon } from './icons';
 
 /** Game search with a Ctrl+K / Cmd+K shortcut; arrows move through results, Enter opens one. */
@@ -34,7 +34,7 @@ export function SearchBar() {
         <ul className="search-hits" id="search-hits" role="listbox">
           {hits.length ? hits.map((g, i) => (
             <li key={g.slug} role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseDown={() => go(g.slug)}>
-              <img src={`/games/${g.slug}.svg`} alt="" /><span><b>{g.name}</b><small>{g.line}</small></span>
+              <img src={artOf(g.slug)} alt="" /><span><b>{g.name}</b><small>{g.line}</small></span>
             </li>
           )) : <li className="none">No game matches “{q}”.</li>}
         </ul>

@@ -7,3 +7,10 @@ export function toggleFav(slug: string) {
   dispatchEvent(new Event('rival-favs'));
   return next.includes(slug);
 }
+
+// Slots opened in this browser, newest first.
+const RECENT = 'rival-recent-slots';
+export const getRecentSlots = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT) ?? '[]'); } catch { return []; } };
+export function addRecentSlot(s: string) {
+  try { localStorage.setItem(RECENT, JSON.stringify([s, ...getRecentSlots().filter(x => x !== s)].slice(0, 12))); } catch {}
+}

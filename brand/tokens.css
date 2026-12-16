@@ -1,5 +1,5 @@
 /* RIVAL design tokens. Import once; every product surface reads from these. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Bowlby+One&display=swap');
 
 :root {
   /* Colour */
@@ -19,11 +19,12 @@
   /* Type */
   --rv-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --rv-body: 'Inter', system-ui, sans-serif;
+  --rv-brand: 'Bowlby One', 'Space Grotesk', system-ui, sans-serif; /* section titles with character (RIVAL Originals) */
 
   /* Shape and depth */
-  --rv-r-sm: 8px;   /* buttons, inputs, chips */
-  --rv-r-md: 12px;  /* cards */
-  --rv-r-lg: 16px;  /* panels, game cards, hero */
+  --rv-r-sm: 4px;   /* buttons, inputs, chips */
+  --rv-r-md: 4px;  /* cards */
+  --rv-r-lg: 6px;  /* panels, game cards, hero */
   --rv-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px rgba(0, 0, 0, .45);
   --rv-glow: 0 0 0 1px rgba(149, 101, 255, .5), 0 8px 28px rgba(149, 101, 255, .28);
   --rv-ease: 180ms cubic-bezier(.2, .7, .2, 1);

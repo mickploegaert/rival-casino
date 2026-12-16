@@ -71,7 +71,7 @@ test('late surrender returns half the bet and the dealer does not draw', () => {
 
 test('side bets: pairs by colour, trio hands, exact returns match the shown RTP', () => {
   assert.equal(pairUp(0, 13 * 1 + 0).name, 'Mixed pair'); // A♠ A♥
-  assert.equal(pairUp(0, 13 * 3).name, 'Colour pair'); // A♠ A♣
+  assert.equal(pairUp(0, 13 * 3).name, 'Coloured pair'); // A♠ A♣
   assert.equal(pairUp(5, 5).name, 'Perfect pair');
   assert.equal(pairUp(5, 6).pays, 0);
   assert.equal(trio(0, 11, 12).name, 'Straight flush'); // A Q K of spades
@@ -82,7 +82,7 @@ test('side bets: pairs by colour, trio hands, exact returns match the shown RTP'
   assert.equal(trio(1, 5, 9).name, 'Flush');
   assert.equal(trio(1, 18, 35).pays, 0);
   const pair = sideReturn(2, ([a, b]) => pairUp(a, b).pays), tri = sideReturn(3, ([a, b, c]) => trio(a, b, c).pays);
-  console.log('Pair Up return', pair, 'Trio return', tri);
+  console.log('Perfect Pairs return', pair, '21+3 return', tri);
   assert.equal(Math.round(pair * 1000) / 10, RTP.pairUp);
   assert.equal(Math.round(tri * 1000) / 10, RTP.trio);
   const ins = sideReturn(2, ([hole]) => (Math.min(rankOf(hole) + 1, 10) === 10 ? 3 : 0)); // one ace already gone is ignored: shown as an approximation

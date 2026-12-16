@@ -26,12 +26,13 @@ export function floats(s: Seeds, count: number): number[] {
 
 const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
 
-/** Dice: roll 0.00–100.00. Player wins if roll > target ("over"). */
-export function dice(s: Seeds, target: number) {
-  if (!(target >= 1 && target <= 98)) throw new RangeError('target must be 1–98');
+/** Dice: roll 0.00–100.00. Over: win if roll > target (target 1–98). Under: win if roll < target (target 2–99). */
+export function dice(s: Seeds, target: number, under = false) {
+  const t = Math.round(target * 100) / 100; // two decimals, so the chance below is exact
+  if (!(under ? t >= 2 && t <= 99 : t >= 1 && t <= 98)) throw new RangeError(under ? 'target must be 2–99' : 'target must be 1–98');
   const roll = Math.floor(floats(s, 1)[0] * 10001) / 100;
-  const chance = (100 - target) / 100;
-  return { roll, win: roll > target, multiplier: floor2(RTP / chance) };
+  const chance = (under ? t : 100 - t) / 100;
+  return { roll, win: under ? roll < t : roll > t, multiplier: floor2(RTP / chance) };
 }
 
 /** Multiplier with P(result >= x) = RTP / x. Shared by Limbo and Crash. */

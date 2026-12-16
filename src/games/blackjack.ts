@@ -104,15 +104,15 @@ export const insuranceWins = (s: State) => s.insurance === 'taken' && dealerBJ(s
 
 // ---- side bets, decided by the first three cards dealt (your two, the dealer's up card) ----
 
-/** Pair Up on your first two cards: total return per unit staked (0 = lost). */
-export const PAIR_UP = { perfect: 26, colour: 13, mixed: 7 };
+/** Perfect Pairs on your first two cards: total return per unit staked (0 = lost). Pays 24:1, 12:1, 6:1 (owner's table; the common one pays 25:1 for a perfect pair). */
+export const PAIR_UP = { perfect: 25, colour: 13, mixed: 7 };
 export function pairUp(a: number, b: number) {
   if (rankOf(a) !== rankOf(b)) return { name: '', pays: 0 };
   if (suitOf(a) === suitOf(b)) return { name: 'Perfect pair', pays: PAIR_UP.perfect };
-  return red(a) === red(b) ? { name: 'Colour pair', pays: PAIR_UP.colour } : { name: 'Mixed pair', pays: PAIR_UP.mixed };
+  return red(a) === red(b) ? { name: 'Coloured pair', pays: PAIR_UP.colour } : { name: 'Mixed pair', pays: PAIR_UP.mixed };
 }
 
-/** Trio on your two cards plus the dealer's up card. Aces run high or low (A-2-3, Q-K-A). */
+/** 21+3 on your two cards plus the dealer's up card (poker hand of three). Aces run high or low (A-2-3, Q-K-A). */
 export const TRIO = { suitedTrips: 101, straightFlush: 41, trips: 31, straight: 11, flush: 6 };
 export function trio(a: number, b: number, c: number) {
   const r = [rankOf(a), rankOf(b), rankOf(c)].sort((x, y) => x - y);
@@ -142,4 +142,4 @@ export function sideReturn(n: 2 | 3, pays: (c: number[]) => number) {
 }
 
 /** Return to player, shown on the game page. main: basic strategy, simulated in blackjack.test.ts; the rest exact. */
-export const RTP = { main: 99.7, insurance: 92.6, pairUp: 93.9, trio: 95.4 };
+export const RTP = { main: 99.7, insurance: 92.6, pairUp: 92.3, trio: 95.4 };

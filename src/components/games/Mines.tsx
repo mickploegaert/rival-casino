@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useBet, WagerInput, Proof, Err, ProfitField } from './kit';
+import { useBet, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -8,7 +8,7 @@ import { showWin } from '@/lib/winToast';
 
 type Round = { wager: number; count: number; revealed: number[]; multiplier: number; next: number };
 type Res = Partial<Round> & { done: boolean; mines?: number[]; hit?: number; payout?: number; balance?: number; nonce?: number };
-type End = { mines: number[]; revealed: number[]; hit?: number; payout: number; count: number };
+type End = { mines: number[]; revealed: number[]; hit?: number; payout: number; count: number; multiplier: number };
 
 // Same formula the server pays with (src/games/fair.ts minesMultiplier): 99% of fair odds, rounded down.
 const multiplier = (count: number, safe: number) => {
@@ -30,7 +30,7 @@ export default function Mines() {
     if (r.balance !== undefined) b.wallet.setBalance(r.balance); // only start and finish carry a balance
     if (r.nonce !== undefined) setNonce(r.nonce);
     if (r.done) {
-      setEnd({ mines: r.mines ?? [], revealed, hit: r.hit, payout: r.payout ?? 0, count: c });
+      setEnd({ mines: r.mines ?? [], revealed, hit: r.hit, payout: r.payout ?? 0, count: c, multiplier: r.multiplier ?? 0 });
       setRound(null);
       r.payout ? (sfx.win(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.lose();
     } else setRound(r as Round);
@@ -84,21 +84,23 @@ export default function Mines() {
         <Proof nonce={nonce} />
       </div>
       <div className="stage mines-stage">
-        <div className="mines-grid">
+        <div className={`mines-grid ${end?.hit !== undefined ? 'shake' : ''}`}>
           {Array.from({ length: 25 }, (_, i) => {
             const gem = shownRevealed.includes(i) && i !== end?.hit;
             const mine = !!end?.mines.includes(i);
             const open = gem || mine || !!end;
+            const picked = shownRevealed.includes(i);
             const cls = gem ? 'gem' : mine ? (i === end?.hit ? 'mine boom' : 'mine') : end ? 'dim' : '';
             return (
-              <button key={i} className={`tile3d ${open ? 'open' : ''} ${cls}`} aria-label={`Tile ${i + 1}${gem ? ', gem' : mine ? ', mine' : ''}`}
-                disabled={!round || b.busy || gem} onClick={() => reveal(i)}>
+              <button key={i} className={`tile3d ${open ? 'open' : ''} ${end && !picked && i !== end.hit ? 'rest' : ''} ${cls}`} aria-label={`Tile ${i + 1}${gem ? ', gem' : mine ? ', mine' : ''}`}
+                disabled={!round || b.busy || gem} onClick={() => reveal(i)} style={{ "--i": i } as React.CSSProperties}>
                 <span className="face front" />
                 <span className="face back">{mine ? <Mine /> : open ? <Gem /> : null}</span>
               </button>
             );
           })}
         </div>
+        {end && end.payout > 0 && <WinCard multiplier={end.multiplier} payout={end.payout} />}
         {end && <button type="button" className="ghost-corner left" onClick={start} disabled={b.busy}>Repeat</button>}
         {end && <button type="button" className="ghost-corner right" onClick={clear}>Clear</button>}
         <span className="max-pill">Max multiplier {x(max)}</span>

@@ -3,17 +3,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from './Wallet';
-import { Icon } from './icons';
+import { Icon, Btc } from './icons';
 import { ChatSidebar } from './Chat';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
 import { ORIGINALS } from '@/lib/games';
 import { LICENCE } from '@/lib/compliance';
 import { getFavs } from '@/lib/favorites';
+import { slotBySymbol, thumbOf, STUDIOS } from '@/lib/slots';
 import { gameBySlug } from '@/lib/games';
 import { levelOf } from '@/lib/levels';
 import { LevelRing } from './Level';
-import { CasinoDivider } from './CasinoDivider';
 import { WinToasts } from './WinToast';
 
 const TOP_NAV = [['/originals', 'Originals', 'originals'], ['/casino', 'Casino', 'slots'], ['/games/duel', 'Duels', 'duel'], ['/race', 'Ladder race', 'race']] as const;
@@ -38,6 +38,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Icon name={icon} /><span>{label}</span>
     </Link>
   );
+  // Slots get their thumbnail as the icon; favourites store them as "slot:<symbol>".
+  const slotLink = (s: string) => {
+    const g = slotBySymbol(s);
+    if (!g) return null;
+    const href = `/casino/${s}`;
+    return (
+      <Link key={href} href={href} className={`side-link ${path === href ? 'on' : ''}`} title={collapsed ? g.n : undefined} aria-current={path === href ? 'page' : undefined}>
+        <img className="side-thumb" src={thumbOf(g)} alt="" loading="lazy" /><span>{g.n}</span>
+      </Link>
+    );
+  };
+  const favLink = (f: string) => f.startsWith('slot:') ? slotLink(f.slice(5)) : link(`/games/${f}`, gameBySlug(f)?.name ?? f, f);
   const section = path.startsWith('/casino') ? 'casino' : path === '/' ? 'home' : 'originals';
   const { favs, recent, forYou } = usePersonal(path);
 
@@ -47,24 +59,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className="sidebar" aria-label="Main">
         <div className="side-pill">
           <div className="side-toggles">
-            <Link href="/" className={section === 'home' ? 'on' : ''} aria-label="Home" title="Home"><Icon name="home" /></Link>
-            <Link href="/originals" className={section === 'originals' ? 'on' : ''} aria-label="Originals" title="Originals"><Icon name="originals" /></Link>
-            <Link href="/casino" className={section === 'casino' ? 'on' : ''} aria-label="Casino" title="Casino"><Icon name="slots" /></Link>
+            <Link href="/originals" className={`t-orig ${section === 'originals' ? 'on' : ''}`} title="Originals"><Icon name="originals" /><span>Originals</span></Link>
+            <Link href="/casino" className={`t-casino ${section === 'casino' ? 'on' : ''}`} title="Casino"><Icon name="slots" /><span>Casino</span></Link>
           </div>
           <nav className="side-nav">
-            {favs.length > 0 && <><p className="side-title">Favourites</p>{favs.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
-            {recent.length > 0 && <><p className="side-title">Continue playing</p>{recent.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
-            {forYou.length > 0 && <><p className="side-title">Games for you</p>{forYou.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
-            <p className="side-title">Originals</p>
-            {ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}
-            <p className="side-title">Casino</p>
-            {link('/casino', 'Slots', 'slots')}
-            <p className="side-title">Rewards</p>
-            {link('/race', 'Ladder race', 'race')}
-            <p className="side-title">You</p>
-            {link('/profile', 'Stats and level', 'stats')}
-            <p className="side-title">Inside</p>
-            {INSIDE.map(([h, l, i]) => link(h, l, i))}
+            {favs.length > 0 && <div className="side-group"><p className="side-title">Favourites</p>{favs.map(favLink)}</div>}
+            {(recent.length > 0 || forYou.length > 0) && <div className="side-group">
+              {recent.length > 0 && <><p className="side-title">Continue playing</p>{recent.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
+              {forYou.length > 0 && <><p className="side-title">Try next</p>{forYou.map(g => link(`/games/${g}`, gameBySlug(g)?.name ?? g, g))}</>}
+            </div>}
+            <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
+            <div className="side-group">{link('/casino', 'Slots', 'slots')}{link('/race', 'Ladder race', 'race')}{link('/profile', 'Stats and level', 'stats')}</div>
+            <div className="side-group">{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
+            <ThemePick />
           </nav>
         </div>
       </aside>
@@ -102,16 +109,14 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
       <span className="grow" />
       {me && (
         <div className="wallet">
-          <span className="coin" aria-hidden="true" />
-          <b>{fmt(shown)}</b>
+          <Btc />
+          <b><span className="cur">$</span>{fmt(shown)}</b>
           <button type="button" className="wallet-btn" onClick={refill} title="Add 10,000 play credits">Refill</button>
         </div>
       )}
       <span className="grow" />
       <button className="icon-btn" type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} onClick={() => { setMuted(!muted); setM(!muted); }}>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z" />{muted
-          ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />}</svg>
+        <Icon name={muted ? 'mute' : 'sound'} />
       </button>
       <button className={`icon-btn ${chat ? 'on' : ''}`} type="button" aria-label={chat ? 'Hide chat' : 'Show chat'} aria-pressed={chat} onClick={onChat}><Icon name="chat" /></button>
       {me === undefined ? <span style={{ width: 160 }} /> : me ? <AccountMenu flash={flash} /> : (
@@ -128,23 +133,22 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
 function Footer() {
   return (
     <footer className="site-foot-wrap">
-      <CasinoDivider />
       <div className="site-foot">
         <div className="foot-grid">
           <div className="foot-brand"><img src="/brand/rival-wordmark-dark.svg" alt="RIVAL" height={18} /><p>Play. Compete. Repeat.</p>
             <div className="foot-social" aria-label="Social">
               {['x', 'discord', 'youtube'].map(s => <span key={s} title="Coming later" aria-label={`${s} (coming later)`}><Icon name={s} size={18} /></span>)}
             </div>
-            <label htmlFor="lang" className="sr-only">Language</label>
-            <select id="lang" className="lang" defaultValue="en"><option value="en">English</option><option value="nl" disabled>Nederlands (soon)</option></select>
           </div>
-          <div><b>Casino</b><Link href="/casino">Demo slots</Link><Link href="/casino">Providers</Link></div>
+          <div><b>Casino</b><Link href="/casino">All slots</Link><Link href="/games/blackjack">Blackjack</Link></div>
           <div><b>Originals</b>{ORIGINALS.slice(0, 6).map(g => <Link key={g.slug} href={`/games/${g.slug}`}>{g.name}</Link>)}</div>
           <div><b>Support</b><Link href="/responsible">Responsible play</Link><Link href="/responsible#breaks">Take a break</Link><a href="https://www.loketkansspel.nl" target="_blank" rel="noreferrer">Loket Kansspel (NL)</a></div>
           <div><b>About</b><Link href="/fairness">Provably fair</Link><Link href="/race">Ladder race</Link><Link href="/profile">Levels</Link></div>
           <div><b>Legal</b><span>{LICENCE.text}</span><span>No deposits or withdrawals</span><span className="age">18+</span></div>
         </div>
-        <div className="foot-chips" aria-label="Studios">{['Pragmatic Play', 'Nolimit City', 'Hacksaw Gaming', 'Evolution', 'SlotsLaunch demos'].map(c => <span key={c} className="chip">{c}</span>)}</div>
+        <div className="foot-providers" aria-label="Game providers">
+          {Object.entries(STUDIOS).map(([k, s]) => <Link key={k} href="/casino" title={s}><img src={`/providers/${k}.svg`} alt={s} /></Link>)}
+        </div>
         <p className="foot-note">RIVAL is a play-money demo, no real-money gambling. 18+ · <Link href="/responsible">Responsible gaming</Link> · © {new Date().getFullYear()} RIVAL</p>
       </div>
     </footer>
@@ -180,13 +184,26 @@ function AccountMenu({ flash }: { flash: (t: string) => void }) {
   );
 }
 
+const THEMES = [['night', 'Night', '#18152F', '#9565FF'], ['royal', 'Royal', '#1E1230', '#D9A632'], ['blue', 'Midnight blue', '#112038', '#3D7BFF'], ['classic', 'Classic', '#17151F', '#C4AEFF']] as const;
+function ThemePick() {
+  const [t, setT] = useState('night');
+  useEffect(() => setT(document.documentElement.dataset.theme || 'night'), []);
+  const pick = (k: string) => { setT(k); document.documentElement.dataset.theme = k; try { localStorage.setItem('rival-theme', k); } catch {} };
+  return (
+    <div className="theme-pick" role="group" aria-label="Colour theme">
+      <span>Theme</span>
+      {THEMES.map(([k, label, a, b]) => <button key={k} type="button" title={label} aria-label={`${label} theme`} aria-pressed={t === k} style={{ '--a': a, '--b': b } as React.CSSProperties} onClick={() => pick(k)} />)}
+    </div>
+  );
+}
+
 /** Sidebar personal lists: favourites (this browser), games you played last, and ones you have not tried. */
 function usePersonal(path: string) {
   const { me } = useWallet();
   const [favs, setFavs] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
-    const load = () => setFavs(getFavs().filter(g => gameBySlug(g)));
+    const load = () => setFavs(getFavs().filter(g => g.startsWith('slot:') ? slotBySymbol(g.slice(5)) : gameBySlug(g)));
     load(); addEventListener('rival-favs', load);
     return () => removeEventListener('rival-favs', load);
   }, []);

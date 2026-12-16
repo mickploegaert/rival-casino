@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '../Wallet';
-import { api, toUnits } from '@/lib/client';
+import { api, toUnits, fmt, x } from '@/lib/client';
 import { nextStake, type Adjust } from '@/lib/auto';
+import { Btc } from '../icons';
 
 /** Shared bet state: wager input, busy flag, error text and a guarded POST to /api/play. */
 export function useBet() {
@@ -24,16 +25,18 @@ export function useBet() {
 }
 
 export function WagerInput({ wager, setWager, disabled }: { wager: string; setWager: (v: string) => void; disabled?: boolean }) {
+  const { me } = useWallet();
   const scale = (k: number) => setWager(Math.max(0.1, (parseFloat(wager) || 0) * k).toFixed(2));
   return (
     <div>
       <label htmlFor="wager">Bet amount</label>
       <div className="field-row">
-        <input id="wager" inputMode="decimal" value={wager} disabled={disabled}
+        <span className="coin-field"><input id="wager" inputMode="decimal" value={wager} disabled={disabled}
           onChange={e => setWager(e.target.value.replace(/[^0-9.]/g, ''))}
-          onBlur={() => setWager((parseFloat(wager) || 0.1).toFixed(2))} />
+          onBlur={() => setWager((parseFloat(wager) || 0.1).toFixed(2))} /><Btc size={16} /></span>
         <button type="button" onClick={() => scale(0.5)} disabled={disabled}>½</button>
         <button type="button" onClick={() => scale(2)} disabled={disabled}>2×</button>
+        <button type="button" onClick={() => me && setWager((Math.max(10, me.balance) / 100).toFixed(2))} disabled={disabled || !me} title="Bet your whole balance">Max</button>
       </div>
     </div>
   );
@@ -132,13 +135,58 @@ export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
   );
 }
 
+const HOTKEYS = [['Space', 'Space', 'Bet'], ['KeyA', 'A', 'Halve bet'], ['KeyS', 'S', 'Double bet'], ['KeyD', 'D', 'Minimum bet']] as const;
+
 /** The main button: one bet in manual mode, start or stop in auto mode. */
 export function BetButton({ a, b, busy, label, once }: { a: ReturnType<typeof useAuto>; b: ReturnType<typeof useBet>; busy: boolean; label: string; once: Once }) {
-  if (a.mode === 'manual') return <button className="rv-btn big-btn" onClick={() => once()} disabled={busy}>{label}</button>;
-  return a.running
-    ? <button className="rv-btn big-btn ghost" onClick={a.halt}>Stop auto ({a.done})</button>
-    : <button className="rv-btn big-btn" onClick={() => a.run(once, b.units, b.setWager)}>Start auto</button>;
+  // Hotkeys as on Stake (switch off in the list under the button); ignored while typing or on a focused control.
+  const [keys, setKeys] = useState(true);
+  useEffect(() => { try { setKeys(localStorage.getItem('rival-hotkeys') !== '0'); } catch {} }, []);
+  const fire = useRef((_: string) => {});
+  fire.current = k => {
+    if (k === 'Space') { if (a.mode === 'manual' && !busy) once(); return; }
+    if (busy || a.running) return;
+    const w = parseFloat(b.wager) || 0;
+    if (k === 'KeyA') b.setWager(Math.max(0.1, w / 2).toFixed(2));
+    if (k === 'KeyS') b.setWager(Math.max(0.1, w * 2).toFixed(2));
+    if (k === 'KeyD') b.setWager('0.10');
+  };
+  useEffect(() => {
+    if (!keys) return;
+    const key = (e: KeyboardEvent) => {
+      if (!HOTKEYS.some(h => h[0] === e.code) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, button, a, summary, [contenteditable]')) return;
+      e.preventDefault(); fire.current(e.code);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [keys]);
+  const toggle = () => setKeys(v => { try { localStorage.setItem('rival-hotkeys', v ? '0' : '1'); } catch {} return !v; });
+  const main = a.mode === 'manual'
+    ? <button className="rv-btn big-btn" onClick={() => once()} disabled={busy} title={keys ? 'Space' : undefined}>{label}</button>
+    : a.running
+      ? <button className="rv-btn big-btn ghost" onClick={a.halt}>Stop auto ({a.done})</button>
+      : <button className="rv-btn big-btn" onClick={() => a.run(once, b.units, b.setWager)}>Start auto</button>;
+  return (
+    <>
+      {main}
+      <details className="hotkeys">
+        <summary>Hotkeys {keys ? 'on' : 'off'}</summary>
+        <label className="hk-toggle"><input type="checkbox" checked={keys} onChange={toggle} /> Use hotkeys</label>
+        <ul>{HOTKEYS.map(([c, k, t]) => <li key={c}><kbd>{k}</kbd>{t}</li>)}</ul>
+      </details>
+    </>
+  );
 }
+
+/** The result card in the middle of the board after a win (as on Stake): multiplier over the amount won. */
+export const WinCard = ({ multiplier, payout }: { multiplier: number; payout: number }) => (
+  <div className="win-card" role="status"><b>{x(multiplier)}</b><span><Btc size={16} />${fmt(payout)}</span></div>
+);
+
+/** Last results as pills, newest first, top right of the board (as on Stake). */
+export const Recent = ({ items }: { items: { id: number; v: string; win: boolean }[] }) => (
+  <div className="recent" aria-label="Recent results">{items.map(r => <span key={r.id} className={r.win ? 'win' : ''}>{r.v}</span>)}</div>
+);
 
 /** Read-only profit line: what the current bet pays at the shown multiplier. */
 export function ProfitField({ wager, multiplier }: { wager: number; multiplier: number }) {
@@ -146,7 +194,7 @@ export function ProfitField({ wager, multiplier }: { wager: number; multiplier: 
   return (
     <div>
       <label htmlFor="profit">Total profit ({multiplier.toFixed(2)}×)</label>
-      <input id="profit" readOnly value={(Math.max(0, profit) / 100).toFixed(2)} className="readonly" />
+      <span className="coin-field"><input id="profit" readOnly value={(Math.max(0, profit) / 100).toFixed(2)} className="readonly" /><Btc size={16} /></span>
     </div>
   );
 }

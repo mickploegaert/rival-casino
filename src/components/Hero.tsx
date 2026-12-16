@@ -2,6 +2,8 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useWallet } from './Wallet';
+import { Icon } from './icons';
+import { bgOf, SLOTS, slotBySymbol } from '@/lib/slots';
 
 /**
  * Full-bleed key art behind the top bar: public/background.png, served as AVIF/WebP in two sizes
@@ -27,16 +29,48 @@ export function HomeBackground() {
   return <div className="home-bg" ref={ref} aria-hidden="true"><div className="home-img" /></div>;
 }
 
+type Promo = { key: string; tag: string; title: string; text: string; href: string; img: string; fit?: 'cover' | 'art'; tone: string };
+
+const art = (s: string) => slotBySymbol(s)?.img ?? '';
+const PROMOS: Promo[] = [
+  { key: 'olympus', tag: 'Pragmatic Play', title: 'Gates of Olympus 1000', text: 'Zeus throws multipliers at you. Your landlord can\'t touch any of it.', href: '/casino/vs20olympx', img: bgOf('vs20olympx'), tone: '#E8A93B' },
+  { key: 'wanted', tag: 'Hacksaw Gaming', title: 'Wanted Dead or a Wild', text: 'Wanted: one cowboy with nothing to lose. Literally nothing. It\'s play money.', href: '/casino/1067', img: art('1067'), tone: '#D9772B' },
+  { key: 'sanq', tag: 'Nolimit City', title: 'San Quentin xWays', text: 'Do the time, not the crime. Up to 150,000× and no parole officer.', href: '/casino/SanQuentin', img: art('SanQuentin'), tone: '#C2462E' },
+  { key: 'bonanza', tag: 'Pragmatic Play', title: 'Sweet Bonanza 1000', text: 'More sugar than your dentist allows. Zero calories, zero cash.', href: '/casino/vs20fruitswx', img: bgOf('vs20fruitswx'), tone: '#FF6FB5' },
+  { key: 'mental', tag: 'Nolimit City', title: 'Mental', text: 'Certified insane. Recommended by 0 out of 10 therapists.', href: '/casino/Mental', img: art('Mental'), tone: '#9C8B6E' },
+];
+
+/** Home top: the key art is the hero. Headline in the sky between the two castles, promo tiles along the bottom (as on Stake). */
 export function Hero() {
   const { me, join } = useWallet();
+  const row = useRef<HTMLDivElement>(null);
+  const move = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth, behavior: 'smooth' });
   return (
-    <section className="hero">
-      <div className="hero-scrim" aria-hidden="true" />
-      <h1>Play. Compete.<br /><span>Repeat.</span></h1>
-      <p>Provably fair Originals, blackjack and studio demo slots. Free play money, no cash value.</p>
-      {me === null
-        ? <button className="rv-btn hero-btn" type="button" onClick={() => join('register')}>Register and get 10,000 credits</button>
-        : <Link className="rv-btn hero-btn" href="/games/blackjack">Play blackjack</Link>}
+    <section className="home-hero">
+      <div className="hero-copy">
+        <h1>The first casino that <span>can&apos;t take your money.</span></h1>
+        <p>Because it&apos;s all play money. Provably fair Originals, {SLOTS.length.toLocaleString('en')} studio slots and zero regrets in the morning.</p>
+        <div className="hero-ctas">
+          {me === null
+            ? <button className="rv-btn hero-btn" type="button" onClick={() => join('register')}>Register and get 10,000 credits</button>
+            : <Link className="rv-btn hero-btn" href="/originals">Play Originals</Link>}
+          <Link className="rv-btn ghost hero-btn" href="/casino">Open the Casino</Link>
+        </div>
+      </div>
+      <div className="promo-wrap">
+        <div className="promo-head">
+          <h2><Icon name="gift" size={18} />Featured</h2>
+          <div className="row-ctrl"><button type="button" aria-label="Previous promotions" onClick={() => move(-1)}>‹</button><button type="button" aria-label="More promotions" onClick={() => move(1)}>›</button></div>
+        </div>
+        <div className="promo-row" ref={row}>
+          {PROMOS.map(p => (
+            <Link key={p.key} href={p.href} className={`promo-card ${p.fit === 'art' ? 'is-art' : ''}`} style={{ '--tone': p.tone } as React.CSSProperties}>
+              <span className="promo-text"><small>{p.tag}</small><b>{p.title}</b><span>{p.text}</span><em>Play now <Icon name="chevron" size={14} /></em></span>
+              <span className="promo-media"><img src={p.img} alt="" loading="lazy" /></span>
+            </Link>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

@@ -23,6 +23,14 @@ test('dice returns about 99% to player', () => {
   assert.throws(() => dice(seeds(0), 99));
 });
 
+test('dice under returns about 99% and mirrors over', () => {
+  let paid = 0;
+  for (let n = 0; n < N; n++) { const r = dice(seeds(n), 25, true); if (r.win) paid += r.multiplier; }
+  assert.ok(Math.abs(paid / N - 0.99) < 0.02, `rtp ${paid / N}`);
+  assert.equal(dice(seeds(1), 25, true).multiplier, dice(seeds(1), 75).multiplier);
+  assert.throws(() => dice(seeds(0), 1, true));
+});
+
 test('limbo returns about 99% to player and crash point never drops below 1', () => {
   let paid = 0;
   for (let n = 0; n < N; n++) { const r = limbo(seeds(n), 2); if (r.win) paid += r.multiplier; }

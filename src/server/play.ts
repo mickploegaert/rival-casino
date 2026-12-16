@@ -46,7 +46,8 @@ export function recordBet(userId: number, game: Game, wager: number, multiplier:
 
 function instant(userId: number, game: Game, b: Body) {
   const wager = wagerOf(b);
-  const target = game === 'dice' ? num(b, 'target', 1, 98) : game === 'limbo' ? num(b, 'target', 1.01, 1_000_000) : 0;
+  const under = game === 'dice' && b.under === true;
+  const target = game === 'dice' ? (under ? num(b, 'target', 2, 99) : num(b, 'target', 1, 98)) : game === 'limbo' ? num(b, 'target', 1.01, 1_000_000) : 0;
   const rows = game === 'plinko' ? oneOf(b, 'rows', PLINKO_ROWS, 8) : 8;
   const risk = game === 'plinko' ? oneOf<Risk>(b, 'risk', PLINKO_RISKS, 'medium') : 'medium';
   return tx(() => {
@@ -54,7 +55,7 @@ function instant(userId: number, game: Game, b: Body) {
     const s = takeSeeds(userId);
     ledger(userId, -wager, `${game} bet`);
     const p = { hash: s.hash, clientSeed: s.clientSeed, nonce: s.nonce };
-    if (game === 'dice') { const r = fair.dice(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, roll: r.roll }, p) }; }
+    if (game === 'dice') { const r = fair.dice(s, target, under); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, under, roll: r.roll }, p) }; }
     if (game === 'limbo') { const r = fair.limbo(s, target); return { ...r, ...recordBet(userId, game, wager, r.win ? r.multiplier : 0, { target, result: r.result }, p) }; }
     if (game === 'plinko') { const r = fair.plinko(s, rows, risk); return { ...r, ...recordBet(userId, game, wager, r.multiplier, { rows, risk, bucket: r.bucket }, p) }; }
     const r = fair.duel(s);

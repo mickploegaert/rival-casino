@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from './Wallet';
-import { Icon } from './icons';
+import { Icon, Btc } from './icons';
 import Link from 'next/link';
 import { api, fmt } from '@/lib/client';
-import { gameBySlug } from '@/lib/games';
+import { gameBySlug, artOf } from '@/lib/games';
 import { LevelBadge } from './Level';
 
 type Msg = { id: number; avatar: string | null; name: string; text: string; kind: 'msg' | 'win' | 'tip' | 'rain'; meta: any; level: number; color: string; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
@@ -62,11 +62,14 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
     return () => { on = false; clearInterval(t); };
   }, [open]);
 
-  // Keep the view pinned to the newest message unless the reader scrolled up.
+  // Keep the view pinned to the newest message unless the reader scrolled up; then offer a jump button.
+  const [away, setAway] = useState(false);
   useEffect(() => {
     const el = list.current;
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
   }, [msgs]);
+  const onScroll = () => { const el = list.current; if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200); };
+  const toBottom = () => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' });
 
   useEffect(() => { if (wait > 0) { const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); } }, [wait]);
 
@@ -110,12 +113,13 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
           <button type="button" aria-label="Dismiss" onClick={() => { setShowNote(false); try { localStorage.setItem('rival-note', '1'); } catch {} }}><Icon name="close" size={14} /></button>
         </div>
       )}
-      <div className="chat-list" ref={list} role="log" aria-live="polite">
+      <div className="chat-list" ref={list} role="log" aria-live="polite" onScroll={onScroll}>
         {!loaded && Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton chat-skel" style={{ width: `${60 + ((i * 37) % 35)}%` }} />)}
         {loaded && !msgs.length && <p className="empty">No messages yet. Say hi.</p>}
         {msgs.map(m => m.kind === 'win' ? (
           <Link key={m.id} href={`/games/${m.meta.game}`} className="chat-line win-line">
-            <span className="tick" aria-hidden="true">★</span><span><b>@{m.name}</b> won <b className="amt">{short(m.meta.payout)}</b> ({mult(m.meta.multiplier)}) on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span>
+            <img className="win-art" src={artOf(m.meta.game)} alt="" />
+            <span className="win-text"><span><b>{m.name}</b> won on {gameBySlug(m.meta.game)?.name ?? m.meta.game}</span><span className="win-nums"><b className="amt"><Btc size={12} />${short(m.meta.payout)}</b><span className="mult">{mult(m.meta.multiplier)}</span></span></span>
           </Link>
         ) : m.kind === 'tip' ? (
           <p key={m.id} className="chat-line tip-line"><b>@{m.name}</b> tipped <b>@{m.meta.to}</b> <b className="amt">{fmt(m.meta.amount)}</b></p>
@@ -123,8 +127,10 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
           <p key={m.id} className="chat-line rain-line"><span className="tick" aria-hidden="true">☂</span><span><b>@{m.name}</b> made it rain <b className="amt">{fmt(m.meta.amount)}</b> on {m.meta.people} chatter{m.meta.people === 1 ? '' : 's'} ({fmt(m.meta.each)} each)</span></p>
         ) : (
           <div key={m.id} className={`chat-msg ${me && m.name === me.name ? 'mine' : ''}`}>
-            {m.reply_name && <p className="quote">↪ <b>{m.reply_name}</b> {m.reply_text}</p>}
-            <p>{m.avatar ? <img className="chat-av" src={m.avatar} alt="" /> : null}<LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}</span> {m.text}</p>
+            {m.reply_name && <p className="quote">↪ @{m.reply_name}: {m.reply_text}</p>}
+            <p className="msg-line" title={new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>
+              {m.avatar && <img className="chat-av" src={m.avatar} alt="" />}<LevelBadge level={m.level} color={m.color} /><span className="who" style={{ color: m.color }}>{m.name}:</span> {m.text}
+            </p>
             <div className="msg-acts">
               {me && <button type="button" onClick={() => setReply(m)} aria-label={`Reply to ${m.name}`}>Reply</button>}
               {me && m.name !== me.name && <button type="button" onClick={() => setText(`/tip ${m.name} `)} aria-label={`Tip ${m.name}`}>Tip</button>}
@@ -133,17 +139,18 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
           </div>
         ))}
       </div>
+      {away && <button type="button" className="chat-jump" onClick={toBottom}>New messages ↓</button>}
       <form className="chat-form" onSubmit={send}>
         {reply && <p className="replying">Replying to <b>{reply.name}</b> <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply"><Icon name="close" size={12} /></button></p>}
         {err && <p className="err small" role="status">{err}</p>}
         {me ? (
           <div className="chat-input">
-            <input aria-label="Message" maxLength={200} placeholder={wait ? `Slow mode: ${wait}s` : 'Say something nice'} value={text} onChange={e => setText(e.target.value)} />
+            <input key="member" aria-label="Message" maxLength={200} placeholder={wait ? `Slow mode: ${wait}s` : 'Say something nice'} value={text} onChange={e => setText(e.target.value)} />
             <button type="submit" className="rv-btn" disabled={!text.trim() || (wait > 0 && !text.trim().startsWith('/'))} aria-label="Send"><Icon name="send" size={18} /></button>
           </div>
         ) : (
           <div className="chat-input">
-            <input disabled placeholder="Login to chat" aria-label="Login to chat" />
+            <input key="guest" disabled placeholder="Login to chat" aria-label="Login to chat" />
             <button type="button" className="rv-btn" onClick={() => join('login')} aria-label="Login to chat"><Icon name="send" size={18} /></button>
           </div>
         )}

@@ -1,10 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { useBet, WagerInput, Proof, Err, ProfitField } from './kit';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useBet, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
 import { api, fmt, toUnits } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
 import { CardFace, CardBack, RANKS, SUIT_CHARS } from './blackjack/CardArt';
+import { Icon } from '../icons';
 import { RTP, PAIR_UP, TRIO } from '@/games/blackjack';
 
 type Hand = { cards: number[]; bet: number; total: number; soft: boolean; done: boolean; doubled: boolean; surrendered: boolean };
@@ -19,16 +20,40 @@ type Res = View & { done: boolean; balance?: number; payout?: number; multiplier
 const label = (c: number) => `${RANKS[c % 13]}${SUIT_CHARS[Math.floor(c / 13) % 4]}`;
 const jitter = (a: number, b: number) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 
-/** One card. New cards fly in from the shoe along a curve; the hole card flips when it is revealed. */
+/** A CSS time variable in ms (the CSS build may rewrite 170ms as .17s). */
+const ms = (el: Element, name: string) => { const v = getComputedStyle(el).getPropertyValue(name).trim(); return (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000); };
+
+/**
+ * One card. It is measured against the deck before the first paint and flies out of it face down
+ * (--fx/--fy/--fs = offset and scale from the deck), then turns over once it has landed.
+ * The hole card stays down until the dealer reveals it.
+ */
 function Card({ c, hand, i, delay, sideways, hole }: { c?: number; hand: number; i: number; delay: number; sideways?: boolean; hole?: boolean }) {
-  const [up, setUp] = useState(c !== undefined && !hole);
-  useEffect(() => { if (c !== undefined && !up) { const t = setTimeout(() => { setUp(true); sfx.flip(); }, 40); return () => clearTimeout(t); } }, [c, up]);
+  const ref = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
+  const [fly, setFly] = useState(false);
+  const landAt = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current, deck = el?.closest('.bj-table')?.querySelector('.bj-deck');
+    if (!el || !deck) return;
+    const a = deck.getBoundingClientRect(), b = el.getBoundingClientRect();
+    el.style.setProperty('--fx', `${a.left + a.width / 2 - (b.left + b.width / 2)}px`);
+    el.style.setProperty('--fy', `${a.top + a.height / 2 - (b.top + b.height / 2)}px`);
+    el.style.setProperty('--fs', (a.width / b.width).toFixed(3));
+    landAt.current = performance.now() + delay * ms(el, '--bj-stagger') + ms(el, '--bj-deal');
+    setFly(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (c === undefined || up || (hole && !fly)) return;
+    const t = setTimeout(() => { setUp(true); sfx.flip(); }, Math.max(40, landAt.current - performance.now()));
+    return () => clearTimeout(t);
+  }, [c, up, fly, hole]);
   const style = {
     '--rot': sideways ? '90deg' : `${(jitter(hand, i) * 3 - 1.5).toFixed(2)}deg`, '--dx': `${(jitter(i, hand) * 6 - 3).toFixed(1)}px`,
     '--delay': `calc(${delay} * var(--bj-stagger))`,
   } as React.CSSProperties;
   return (
-    <div className={`bjc ${sideways ? 'sideways' : ''} ${hole ? 'hole' : ''}`} style={style}>
+    <div ref={ref} className={`bjc ${fly ? 'fly' : ''} ${sideways ? 'sideways' : ''} ${hole ? 'hole' : ''}`} style={style}>
       <div className={`bjc-flip ${up ? 'up' : ''}`}>
         <div className="bjc-face back"><CardBack /></div>
         <div className="bjc-face front">{c !== undefined && <CardFace c={c} />}</div>
@@ -60,6 +85,7 @@ export default function Blackjack() {
   const [trio, setTrio] = useState('1.00');
   const [fast, setFast] = useState(false);
   const [say, setSay] = useState('');
+  const [round, setRound] = useState(0); // new key per round, so every round deals fresh cards
   const prev = useRef<Res | null>(null);
 
   useEffect(() => { api<{ round: Res | null }>('/api/play?game=blackjack').then(r => r.round && setV(r.round)).catch(() => {}); }, []);
@@ -70,6 +96,7 @@ export default function Blackjack() {
     if (!r) return;
     const old = prev.current; prev.current = r;
     if (r.nonce !== undefined) setNonce(r.nonce);
+    if (body.action === 'start') setRound(n => n + 1);
     setV(r);
     const newCards = r.hands.reduce((t, h) => t + h.cards.length, 0) + r.dealer.length - (old && body.action !== 'start' ? old.hands.reduce((t, h) => t + h.cards.length, 0) + old.dealer.length : 0);
     for (let k = 0; k < Math.min(newCards, 6); k++) setTimeout(sfx.card, k * (fast ? 60 : 120));
@@ -121,13 +148,12 @@ export default function Blackjack() {
     <div className="game">
       <div className="controls">
         <WagerInput wager={b.wager} setWager={b.setWager} disabled={playing || b.busy} />
-        <button type="button" className="max-btn" disabled={playing || b.busy || !b.wallet.me} onClick={() => b.setWager(((b.wallet.me?.balance ?? 0) / 100).toFixed(2))}>Max</button>
         <label className="toggle-row"><input type="checkbox" checked={sides} onChange={e => setSides(e.target.checked)} disabled={playing} /> Side bets</label>
         {sides && <div className="side-inputs">
-          <SideInput id="pair" name="Pair Up" value={pair} set={setPair} disabled={playing}
-            table={[['Perfect pair', PAIR_UP.perfect - 1], ['Colour pair', PAIR_UP.colour - 1], ['Mixed pair', PAIR_UP.mixed - 1]]} rtp={RTP.pairUp} />
-          <SideInput id="trio" name="Trio" value={trio} set={setTrio} disabled={playing}
-            table={[['Suited trips', TRIO.suitedTrips - 1], ['Straight flush', TRIO.straightFlush - 1], ['Three of a kind', TRIO.trips - 1], ['Straight', TRIO.straight - 1], ['Flush', TRIO.flush - 1]]} rtp={RTP.trio} />
+          <SideInput id="pair" name="Perfect Pairs" value={pair} set={setPair} disabled={playing}
+            table={[['Mixed pair', PAIR_UP.mixed - 1], ['Coloured pair', PAIR_UP.colour - 1], ['Perfect pair', PAIR_UP.perfect - 1]]} rtp={RTP.pairUp} />
+          <SideInput id="trio" name="21+3" value={trio} set={setTrio} disabled={playing}
+            table={[['Flush', TRIO.flush - 1], ['Straight', TRIO.straight - 1], ['Three of a kind', TRIO.trips - 1], ['Straight flush', TRIO.straightFlush - 1], ['Suited trips', TRIO.suitedTrips - 1]]} rtp={RTP.trio} />
         </div>}
         {!playing && <button className="rv-btn big-btn" onClick={deal} disabled={b.busy}>Place bet</button>}
         <ProfitField wager={staked} multiplier={v?.done && v.multiplier !== undefined ? v.multiplier : 1} />
@@ -138,22 +164,22 @@ export default function Blackjack() {
       <div className={`stage bj-stage ${fast ? 'fast' : ''}`}>
         <p className="sr-only" aria-live="polite">{say}</p>
         <div className="bj-table">
-          <div className="bj-deck" aria-hidden="true"><CardBack /><CardBack /><CardBack /></div>
-          <svg className="bj-print" viewBox="0 0 700 220" aria-hidden="true">
-            <path d="M40 30 Q350 250 660 30" className="bj-line" />
-            <defs><path id="bj-l" d="M70 70 Q200 176 318 176" /><path id="bj-r" d="M382 176 Q500 176 630 70" /></defs>
-            <text className="bj-arc"><textPath href="#bj-l" startOffset="50%" textAnchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
-            <text className="bj-arc"><textPath href="#bj-r" startOffset="50%" textAnchor="middle">INSURANCE PAYS 2 TO 1</textPath></text>
-            <text x="350" y="186" textAnchor="middle" className="bj-brand">RIVAL</text>
-          </svg>
+          <div className="bj-shoe" aria-hidden="true"><div className="bj-deck"><CardBack /><CardBack /><CardBack /></div></div>
+          {v?.done && (v.payout ?? 0) > staked && <WinCard key={round} multiplier={v.multiplier ?? 0} payout={v.payout ?? 0} />}
+          <div className="bj-print" aria-hidden="true">
+            <b>Blackjack pays 3 to 2</b>
+            <span>Dealer stands on all 17s</span>
+            <b>Insurance pays 2 to 1</b>
+          </div>
 
           <div className="bj-dealer">
             <div className="bj-hand-row">
               <div className="bj-cards">
-                {v ? v.dealer.map((c, i) => <Card key={i} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />) : null}
-                {v && !v.over && <Card key={1} hand={9} i={1} delay={order('d', 1)} hole />}
+                {!v && <><i className="bj-slot" /><i className="bj-slot" /></>}
+                {v ? v.dealer.map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />) : null}
+                {v && !v.over && <Card key={`${round}-d1`} hand={9} i={1} delay={order('d', 1)} hole />}
               </div>
-              {v && <span className="bj-total">{v.dealerTotal}</span>}
+              {v && <span key={round} className="bj-total">{v.dealerTotal}</span>}
             </div>
             {v?.insurance === 'taken' && <span className="bj-chip-note">Insured {fmt(v.insured)}</span>}
           </div>
@@ -167,9 +193,10 @@ export default function Blackjack() {
                 <div key={hi} className={`bj-spot ${active ? 'active' : ''} ${o ? o[1] : ''}`}>
                   <div className="bj-hand-row">
                     <div className="bj-cards">
-                      {h?.cards.map((c, i) => <Card key={i} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
+                      {!h && <><i className="bj-slot" /><i className="bj-slot" /></>}
+                      {h?.cards.map((c, i) => <Card key={`${round}-p${hi}-${i}`} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
                     </div>
-                    {h && <span className={`bj-total ${o ? o[1] : ''}`}>{h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total}</span>}
+                    {h && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total}</span>}
                   </div>
                   <span className="bj-bet"><span>{fmt((h ? h.bet : 1) * (v?.wager ?? b.units))}</span><i className="bj-chip" /></span>
                   {o && <span className={`bj-pill ${o[1]}`}>{o[0]}{paid > 0 ? ` · ${fmt(paid)}` : ''}</span>}
@@ -180,7 +207,7 @@ export default function Blackjack() {
           {v && (v.side.pair || v.side.trio) && (
             <div className="bj-sides">
               {(['pair', 'trio'] as const).map(k => { const s = v.side[k]; return s && (
-                <span key={k} className={`bj-pill ${s.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Pair Up' : 'Trio'}: {s.pays ? `${s.name} · ${fmt(s.stake * s.pays)}` : 'no win'}</span>
+                <span key={k} className={`bj-pill ${s.pays ? 'win' : 'lose'}`}>{k === 'pair' ? 'Perfect Pairs' : '21+3'}: {s.pays ? `${s.name} · ${fmt(s.stake * s.pays)}` : 'no win'}</span>
               ); })}
             </div>
           )}
@@ -202,11 +229,11 @@ export default function Blackjack() {
               </div>
             ) : (
               <div className="bj-actions">
-                <button className="bj-act" onClick={() => act('hit')} disabled={!can.hit || b.busy}><i className="ic hit" />Hit</button>
-                <button className="bj-act" onClick={() => act('stand')} disabled={!can.stand || b.busy}><i className="ic stand" />Stand</button>
-                <button className="bj-act" onClick={() => act('split')} disabled={!can.split || b.busy}><i className="ic split" />Split</button>
-                <button className="bj-act" onClick={() => act('double')} disabled={!can.double || b.busy}><i className="ic double" />Double</button>
-                <button className="bj-act small" onClick={() => act('surrender')} disabled={!can.surrender || b.busy} title="Surrender: give up and get half your bet back (R)">Surrender</button>
+                <button className="bj-act" onClick={() => act('hit')} disabled={!can.hit || b.busy}><Icon name="hit" />Hit</button>
+                <button className="bj-act" onClick={() => act('stand')} disabled={!can.stand || b.busy}><Icon name="stand" />Stand</button>
+                <button className="bj-act" onClick={() => act('split')} disabled={!can.split || b.busy}><Icon name="split" />Split</button>
+                <button className="bj-act" onClick={() => act('double')} disabled={!can.double || b.busy}><Icon name="double" />Double</button>
+                <button className="bj-act small" onClick={() => act('surrender')} disabled={!can.surrender || b.busy} title="Surrender: give up and get half your bet back (R)"><Icon name="surrender" size={16} />Surrender</button>
               </div>
             )}
         </div>

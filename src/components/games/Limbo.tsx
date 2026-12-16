@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err, Recent } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
@@ -14,6 +14,7 @@ export default function Limbo() {
   const [shown, setShown] = useState(1);
   const [res, setRes] = useState<Res | null>(null);
   const [settled, setSettled] = useState(true);
+  const [recent, setRecent] = useState<{ id: number; v: string; win: boolean }[]>([]);
   const raf = useRef(0);
   const t = Math.max(1.01, parseFloat(target) || 1.01);
 
@@ -31,7 +32,7 @@ export default function Limbo() {
       const p = Math.min(1, (now - t0) / 500);
       setShown(r.result ** (1 - (1 - p) ** 3)); // ease out, counting up multiplicatively
       if (p < 1) raf.current = requestAnimationFrame(step);
-      else { setShown(r.result); setSettled(true); b.wallet.release(r.payout); r.win ? (sfx.win(), showWin('limbo', r.multiplier, r.payout)) : sfx.lose(); }
+      else { setShown(r.result); setSettled(true); setRecent(l => [{ id: r.nonce, v: x(r.result), win: r.win }, ...l].slice(0, 8)); b.wallet.release(r.payout); r.win ? (sfx.win(), showWin('limbo', r.multiplier, r.payout)) : sfx.lose(); }
     };
     raf.current = requestAnimationFrame(step);
     return { wager: units, payout: r.payout };
@@ -56,6 +57,7 @@ export default function Limbo() {
         <Proof nonce={res?.nonce} />
       </div>
       <div className="stage">
+        <Recent items={recent} />
         <div style={{ textAlign: 'center' }}>
           <div className={`giant ${res && settled ? (res.win ? 'win-text' : 'lose-text') : ''}`}>{x(shown)}</div>
           <p className="result-note mut">{res && settled ? (res.win ? `Cleared ${x(t)}` : `Fell short of ${x(t)}`) : `Target ${x(t)}`}</p>

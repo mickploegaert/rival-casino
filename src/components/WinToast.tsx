@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { fmt } from '@/lib/client';
-import { gameBySlug } from '@/lib/games';
+import { Btc } from './icons';
+import { gameBySlug, artOf } from '@/lib/games';
 import type { Win } from '@/lib/winToast';
 
 /** Small win cards, bottom right; each fades after a few seconds. */
@@ -20,9 +21,9 @@ export function WinToasts() {
     <div className="win-toasts" aria-live="polite">
       {wins.map(w => (
         <div key={w.id} className="win-toast" style={{ '--gc': gameBySlug(w.game)?.color ?? '#9565FF' } as React.CSSProperties}>
-          <img src={`/games/${w.game}.svg`} alt="" />
+          <img src={artOf(w.game)} alt="" />
           <b>{w.multiplier >= 100 ? Math.round(w.multiplier).toLocaleString('en') : w.multiplier.toFixed(2)}×</b>
-          <span>+{fmt(w.payout)}</span>
+          <span className="btc-amt"><Btc size={14} />+${fmt(w.payout)}</span>
           <small>{gameBySlug(w.game)?.name}</small>
         </div>
       ))}

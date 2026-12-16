@@ -10,7 +10,7 @@ export const GAMES: GameInfo[] = [
   { slug: 'duel', name: 'Rival Duel', line: 'You against a rival. Higher roll takes 1.98×.', kind: 'original', rtp: 99, color: '#FF4FB8', isNew: true, tags: ['PvP', 'RIVAL only'],
     about: 'Post a challenge or accept one. Both players roll 0 to 100; the higher roll takes 1.98× the stake and a tie refunds both. You can also duel the house.' },
   { slug: 'blackjack', name: 'Blackjack', line: 'Beat the dealer to 21. Blackjack pays 3 to 2.', kind: 'original', rtp: 99.7, color: '#2FD6A0', isNew: true, tags: ['Cards', 'Strategy', 'Classic'],
-    about: 'Blackjack from a fresh 6-deck shoe every round, shuffled by your seeds. Blackjack pays 3 to 2, the dealer stands on all 17s and peeks for blackjack, insurance pays 2 to 1. Double on any first two cards, also after a split; split up to 4 hands; split aces get one card; late surrender gives half your bet back. The 99.7% return assumes basic strategy (4 million simulated rounds); insurance returns 92.6%. Side bets: Pair Up (your first two cards, 93.9%) and Trio (your two cards plus the dealer up card, 95.4%).' },
+    about: 'Blackjack from a fresh 6-deck shoe every round, shuffled by your seeds. Blackjack pays 3 to 2, the dealer stands on all 17s and peeks for blackjack, insurance pays 2 to 1. Double on any first two cards, also after a split; split up to 4 hands; split aces get one card; late surrender gives half your bet back. The 99.7% return assumes basic strategy (4 million simulated rounds); insurance returns 92.6%. Side bets: Perfect Pairs (your first two cards: mixed pair 6:1, coloured pair 12:1, perfect pair 24:1; 92.3%) and 21+3 (your two cards plus the dealer up card as a poker hand: flush 5:1, straight 10:1, three of a kind 30:1, straight flush 40:1, suited trips 100:1; 95.4%).' },
   { slug: 'mines', name: 'Mines', line: 'Find gems, dodge mines, stop when you like.', kind: 'original', rtp: 99, color: '#2FD6A0', tags: ['Strategy'],
     about: 'Pick how many mines hide in 25 tiles. Every gem raises the multiplier; cash out whenever you like. Hit a mine and the round is lost.' },
   { slug: 'plinko', name: 'Plinko', line: 'Drop the ball. Up to sixteen rows.', kind: 'original', rtp: 99, color: '#E05CFF', tags: ['Classic'],
@@ -25,3 +25,7 @@ export const GAMES: GameInfo[] = [
 export const ORIGINALS = GAMES;
 
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug);
+
+/** Games with the new finished card art (frame and name baked in, public/games/<slug>.webp). The rest still use their SVG. */
+export const POSTER_ART = new Set(['blackjack', 'dice', 'mines']);
+export const artOf = (slug: string) => POSTER_ART.has(slug) ? `/games/${slug}.webp` : `/games/${slug}.svg`;
