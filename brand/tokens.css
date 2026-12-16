@@ -1,0 +1,49 @@
+/* RIVAL design tokens. Import once; every product surface reads from these. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+:root {
+  /* Colour */
+  --rv-black: #0B0B10;      /* page ground */
+  --rv-surface: #17151F;    /* cards, nav */
+  --rv-elevated: #211D2C;   /* hover, inputs, raised cards */
+  --rv-purple: #9565FF;     /* brand accent: CTAs, focus, the R leg */
+  --rv-deep: #6540D9;       /* pressed states, purple on light grounds */
+  --rv-lavender: #C4AEFF;   /* accent text and icons on dark */
+  --rv-white: #FFFFFF;
+  --rv-muted: #A39DB5;      /* secondary text on dark */
+  --rv-line: rgba(255, 255, 255, .08);
+
+  /* Type */
+  --rv-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --rv-body: 'Inter', system-ui, sans-serif;
+
+  /* Shape and depth */
+  --rv-r-sm: 8px;   /* buttons, inputs, chips */
+  --rv-r-md: 12px;  /* cards */
+  --rv-r-lg: 20px;  /* panels, app icon tiles */
+  --rv-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px rgba(0, 0, 0, .45);
+  --rv-glow: 0 0 0 1px rgba(149, 101, 255, .5), 0 8px 28px rgba(149, 101, 255, .28);
+  --rv-ease: 180ms cubic-bezier(.2, .7, .2, 1);
+}
+
+.rv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--rv-r-sm);
+  font: 600 15px/1 var(--rv-body); cursor: pointer;
+  background: var(--rv-purple); color: var(--rv-white);
+  transition: background var(--rv-ease), box-shadow var(--rv-ease), transform var(--rv-ease);
+}
+.rv-btn:hover { box-shadow: var(--rv-glow); }
+.rv-btn:active { background: var(--rv-deep); transform: translateY(1px); }
+.rv-btn:focus-visible { outline: 2px solid var(--rv-lavender); outline-offset: 2px; }
+.rv-btn.ghost { background: var(--rv-elevated); color: var(--rv-white); }
+.rv-btn.ghost:hover { box-shadow: 0 0 0 1px var(--rv-line); background: #2A2538; }
+
+.rv-card {
+  background: var(--rv-surface); border: 1px solid var(--rv-line);
+  border-radius: var(--rv-r-md); box-shadow: var(--rv-shadow);
+  transition: transform var(--rv-ease), box-shadow var(--rv-ease);
+}
+.rv-card:hover { transform: translateY(-2px); box-shadow: var(--rv-shadow), var(--rv-glow); }
+
+@media (prefers-reduced-motion: reduce) { .rv-btn, .rv-card { transition: none; } .rv-card:hover { transform: none; } }

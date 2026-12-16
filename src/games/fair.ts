@@ -1,0 +1,92 @@
+// Provably fair outcomes for RIVAL Originals. Server-only: never ship server seeds to the client.
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+
+export const HOUSE_EDGE = 0.01;
+const RTP = 1 - HOUSE_EDGE;
+
+export type Seeds = { serverSeed: string; clientSeed: string; nonce: number };
+
+export const newServerSeed = () => randomBytes(32).toString('hex');
+export const hashSeed = (serverSeed: string) => createHash('sha256').update(serverSeed).digest('hex');
+
+/** `count` floats in [0, 1): 4 bytes each, 8 per HMAC round. */
+export function floats({ serverSeed, clientSeed, nonce }: Seeds, count: number): number[] {
+  const out: number[] = [];
+  for (let round = 0; out.length < count; round++) {
+    const h = createHmac('sha256', serverSeed).update(`${clientSeed}:${nonce}:${round}`).digest();
+    for (let i = 0; i < 32 && out.length < count; i += 4)
+      out.push(h[i] / 256 + h[i + 1] / 256 ** 2 + h[i + 2] / 256 ** 3 + h[i + 3] / 256 ** 4);
+  }
+  return out;
+}
+
+// Epsilon absorbs float error (0.99 * 16/9 = 1.7599999...) so exact cents are not rounded down.
+const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
+
+/** Dice: roll 0.00–100.00. Player wins if roll > target ("over"). */
+export function dice(s: Seeds, target: number) {
+  if (!(target >= 1 && target <= 98)) throw new RangeError('target must be 1–98');
+  const roll = Math.floor(floats(s, 1)[0] * 10001) / 100;
+  const chance = (100 - target) / 100;
+  return { roll, win: roll > target, multiplier: floor2(RTP / chance) };
+}
+
+/** Multiplier with P(result >= x) = RTP / x. Shared by Limbo and Crash. */
+export const crashPoint = (f: number) => Math.max(1, floor2(RTP / (1 - f)));
+
+/** Limbo: player wins `target`× if the result reaches it. */
+export function limbo(s: Seeds, target: number) {
+  if (!(target >= 1.01 && target <= 1_000_000)) throw new RangeError('target must be 1.01–1,000,000');
+  const result = crashPoint(floats(s, 1)[0]);
+  return { result, win: result >= target, multiplier: target };
+}
+
+/** Crash: one point per round, from the round's seeds. */
+export const crash = (s: Seeds) => crashPoint(floats(s, 1)[0]);
+
+/** Mines: Fisher–Yates over 25 tiles; the first `mines` tiles are mines. */
+export function mines(s: Seeds, count: number): number[] {
+  if (!(Number.isInteger(count) && count >= 1 && count <= 24)) throw new RangeError('mines must be 1–24');
+  const tiles = Array.from({ length: 25 }, (_, i) => i);
+  const f = floats(s, 24);
+  for (let i = 0; i < 24; i++) {
+    const j = i + Math.floor(f[i] * (25 - i));
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+  return tiles.slice(0, count).sort((a, b) => a - b);
+}
+
+/** Payout after `safe` revealed tiles: fair odds times RTP. */
+export function minesMultiplier(count: number, safe: number) {
+  let m = RTP;
+  for (let i = 0; i < safe; i++) m *= (25 - i) / (25 - count - i);
+  return floor2(m);
+}
+
+/** Plinko, 8 rows: each row bounces right if its float >= 0.5. */
+export const PLINKO_8 = [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6];
+export function plinko(s: Seeds) {
+  const path = floats(s, 8).map(f => (f >= 0.5 ? 1 : 0));
+  const bucket = path.reduce<number>((a, b) => a + b, 0);
+  return { path, bucket, multiplier: PLINKO_8[bucket] };
+}
+
+/** Towers: `levels` rows of `cols` tiles, one bomb per row. Returns the bomb column per row. */
+export function towers(s: Seeds, levels = 8, cols = 4) {
+  return floats(s, levels).map(f => Math.floor(f * cols));
+}
+export const towersMultiplier = (cleared: number, cols = 4) => floor2(RTP * (cols / (cols - 1)) ** cleared);
+
+/** Rival Duel: you and the rival each roll 0.00–100.00; higher wins 1.98×, a tie returns the stake. */
+export function duel(s: Seeds) {
+  const [you, rival] = floats(s, 2).map(f => Math.floor(f * 10001) / 100);
+  return { you, rival, multiplier: you > rival ? floor2(2 * RTP) : you === rival ? 1 : 0 };
+}
+
+/** Crash curve: multiplier after `ms` milliseconds, and the inverse. */
+export const CRASH_RATE = 0.1; // per second: 2× at ~6.9s, 10× at ~23s
+export const crashAt = (ms: number) => floor2(Math.exp((CRASH_RATE * ms) / 1000));
+export const crashTime = (multiplier: number) => (Math.log(multiplier) / CRASH_RATE) * 1000;
+
+/** Credits are integer units (1 credit = 100 units); payouts round down. */
+export const payout = (wager: number, multiplier: number) => Math.floor((wager * Math.round(multiplier * 100)) / 100);
