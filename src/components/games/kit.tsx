@@ -137,8 +137,16 @@ export function AutoFields({ a }: { a: ReturnType<typeof useAuto> }) {
 
 const HOTKEYS = [['Space', 'Space', 'Bet'], ['KeyA', 'A', 'Halve bet'], ['KeyS', 'S', 'Double bet'], ['KeyD', 'D', 'Minimum bet']] as const;
 
+/** Instant bet (as on Stake): skip the result animation so bets can follow each other right away. Remembered per browser. */
+export function useInstant() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { try { setOn(localStorage.getItem('rival-instant') === '1'); } catch {} }, []);
+  const set = (v: boolean) => { setOn(v); try { localStorage.setItem('rival-instant', v ? '1' : '0'); } catch {} };
+  return [on, set] as const;
+}
+
 /** The main button: one bet in manual mode, start or stop in auto mode. */
-export function BetButton({ a, b, busy, label, once }: { a: ReturnType<typeof useAuto>; b: ReturnType<typeof useBet>; busy: boolean; label: string; once: Once }) {
+export function BetButton({ a, b, busy, label, once, instant }: { a: ReturnType<typeof useAuto>; b: ReturnType<typeof useBet>; busy: boolean; label: string; once: Once; instant?: ReturnType<typeof useInstant> }) {
   // Hotkeys as on Stake (switch off in the list under the button); ignored while typing or on a focused control.
   const [keys, setKeys] = useState(true);
   useEffect(() => { try { setKeys(localStorage.getItem('rival-hotkeys') !== '0'); } catch {} }, []);
@@ -169,6 +177,7 @@ export function BetButton({ a, b, busy, label, once }: { a: ReturnType<typeof us
   return (
     <>
       {main}
+      {instant && <label className="toggle-row instant-row"><input type="checkbox" checked={instant[0]} onChange={e => instant[1](e.target.checked)} /> Instant bet <span className="mut small">(no animation)</span></label>}
       <details className="hotkeys">
         <summary>Hotkeys {keys ? 'on' : 'off'}</summary>
         <label className="hk-toggle"><input type="checkbox" checked={keys} onChange={toggle} /> Use hotkeys</label>

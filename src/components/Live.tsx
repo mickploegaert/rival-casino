@@ -82,3 +82,23 @@ export function OpenDuels() {
     </div>
   );
 }
+
+/** Home: the latest wins on the site as game tiles with player and amount (as Rainbet's Live Wins); new ones slide in from the left. */
+export function LiveWins() {
+  const { bets } = usePoll<{ bets: Bet[] }>('/api/bets?wins', 4000, { bets: [] });
+  if (!bets.length) return null;
+  return (
+    <section className="live-wins" aria-label="Live wins">
+      <span className="lw-label"><i className="dot" />Live wins</span>
+      <div className="lw-row">
+        {bets.slice(0, 14).map(b => (
+          <a key={b.id} className="lw-tile" href={`/games/${b.game}`} title={`${b.name} won $${fmt(b.payout)} on ${gameBySlug(b.game)?.name ?? b.game}`}>
+            <img src={artOf(b.game)} alt="" />
+            <button type="button" className="name-link" onClick={e => { e.preventDefault(); showProfile(b.name); }}>{b.name}</button>
+            <b>${fmt(b.payout)}</b>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}

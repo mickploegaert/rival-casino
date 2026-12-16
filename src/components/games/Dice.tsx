@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err, Recent } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Stat, Proof, Err, Recent, useInstant } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
@@ -10,6 +10,7 @@ type Res = { roll: number; win: boolean; payout: number; multiplier: number; bal
 export default function Dice() {
   const b = useBet();
   const a = useAuto();
+  const instant = useInstant();
   const [target, setTarget] = useState(50.5);
   const [under, setUnder] = useState(false);
   const [res, setRes] = useState<Res | null>(null);
@@ -30,7 +31,8 @@ export default function Dice() {
     b.wallet.hold(r.payout);
     setRes(r);
     setSettled(false);
-    setTimeout(() => { b.wallet.release(r.payout); setSettled(true); setRecent(l => [{ id: r.nonce, v: r.roll.toFixed(2), win: r.win }, ...l].slice(0, 8)); r.win ? (sfx.win(), showWin('dice', r.multiplier, r.payout)) : sfx.lose(); }, 450);
+    const settle = () => { b.wallet.release(r.payout); setSettled(true); setRecent(l => [{ id: r.nonce, v: r.roll.toFixed(2), win: r.win }, ...l].slice(0, 10)); r.win ? (sfx.win(), showWin('dice', r.multiplier, r.payout)) : sfx.lose(); };
+    if (instant[0]) settle(); else setTimeout(settle, 450);
     return { wager: units, payout: r.payout };
   }
 
@@ -43,7 +45,7 @@ export default function Dice() {
           <Stat label="Multiplier" value={x(mult)} />
           <Stat label="Win chance" value={`${chance.toFixed(2)}%`} />
         </div>
-        <BetButton a={a} b={b} busy={b.busy} label="Roll" once={roll} />
+        <BetButton a={a} b={b} busy={b.busy || !settled} label="Roll" once={roll} instant={instant} />
         <Err text={b.err} />
         <Proof nonce={res?.nonce} />
       </div>

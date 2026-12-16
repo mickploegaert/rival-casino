@@ -71,7 +71,7 @@ export default function BullRun() {
     setEnd(r);
     if (r.balance !== undefined) b.wallet.setBalance(r.balance);
     const m = r.multiplier ?? 0;
-    setRecent(l => [{ id: Date.now(), v: r.bust ? 'Bust' : x(m), win: m > 1 }, ...l].slice(0, 8));
+    setRecent(l => [{ id: Date.now(), v: r.bust ? 'Bust' : x(m), win: m > 1 }, ...l].slice(0, 10));
     if (r.bust) sfx.boom(); else if (m > 1) { sfx.cashout(); showWin('bullrun', m, r.payout ?? 0); } else sfx.lose();
   }
   const apply = (r: Res | null) => { if (!r) return; if (r.nonce !== undefined) setNonce(r.nonce); if (r.done) settle(r); else { sync(r); setRun(r as Run); } };

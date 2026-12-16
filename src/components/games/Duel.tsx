@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBet, WagerInput, Stat, Proof, Err } from './kit';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
-import { showWin } from '@/lib/winToast';
+import { showWin, noteResult } from '@/lib/winToast';
 
 type Res = { you: number; rival: number; multiplier: number; payout: number; balance: number; nonce: number };
 
@@ -31,6 +31,7 @@ function HouseDuel() {
   const [settled, setSettled] = useState(true);
   const [bubbles, setBubbles] = useState<{ you?: string; rival?: string; id: number }>({ id: 0 });
   const raf = useRef(0);
+  const [streak, setStreak] = useState(0); // wins in a row against the rival (a tie keeps it)
   const say = (who: 'you' | 'rival', text: string) => setBubbles(bu => ({ ...bu, [who]: text, id: bu.id + 1 }));
 
   async function fight() {
@@ -54,7 +55,7 @@ function HouseDuel() {
       else {
         setSettled(true);
         sfx.clash();
-        setBubbles(bu => ({ id: bu.id + 1, rival: pick(r.you > r.rival ? RIVAL_SAYS.lose : r.you < r.rival ? RIVAL_SAYS.win : RIVAL_SAYS.tie) })); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); }
+        setBubbles(bu => ({ id: bu.id + 1, rival: pick(r.you > r.rival ? RIVAL_SAYS.lose : r.you < r.rival ? RIVAL_SAYS.win : RIVAL_SAYS.tie) })); b.wallet.release(r.payout); r.multiplier > 1 ? (sfx.win(), showWin('duel', r.multiplier, r.payout)) : r.multiplier === 1 ? sfx.click() : sfx.lose(); noteResult('duel', r.multiplier, r.multiplier > 1); setStreak(k => (r.multiplier > 1 ? k + 1 : r.multiplier === 1 ? k : 0)); }
     };
     raf.current = requestAnimationFrame(step);
   }
@@ -88,9 +89,11 @@ function HouseDuel() {
           ))}
           <span className="arena-vs" aria-hidden="true">VS</span>
         </div>
+        {streak >= 2 && <span key={streak} className="arena-streak">🔥 {streak} wins in a row</span>}
         <p className={`result-note ${youLead ? 'win-text' : rivalLead ? 'lose-text' : 'mut'}`}>
           {res && settled ? (youLead ? 'You take it. 1.98×' : rivalLead ? 'The rival wins this one.' : 'Dead heat. Stake returned.') : settled ? 'Who rolls higher?' : 'Rolling…'}
         </p>
+        {res && settled && <button type="button" className="rv-btn arena-rematch" onClick={fight} disabled={b.busy}>Rematch · ${fmt(b.units)}</button>}
         <div className="arena-emotes" role="group" aria-label="Send an emote">
           {EMOTES.map(e => <button key={e} type="button" disabled={!res || !settled} onClick={() => { say('you', e); setTimeout(() => say('rival', pick(['😤', '🤡', 'lol', '👀', 'GG'])), 700); }}>{e}</button>)}
         </div>

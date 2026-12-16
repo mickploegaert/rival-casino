@@ -4,7 +4,7 @@ import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitF
 import { Chest, Skull } from './towers/Items';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
-import { showWin } from '@/lib/winToast';
+import { showWin, noteResult } from '@/lib/winToast';
 
 // Must match TOWER_DIFFS and TOWER_LEVELS in src/games/fair.ts: [doors per floor, traps per floor].
 const DIFFS = { easy: [4, 1], medium: [3, 1], hard: [2, 1], expert: [3, 2], master: [4, 3] } as const;
@@ -34,6 +34,7 @@ export default function Towers() {
       setEnd({ bombs: r.bombs ?? [], picks, payout: r.payout ?? 0, multiplier: r.multiplier ?? 0, diff: d });
       setRound(null);
       if (r.payout) { sfx.cashout(); showWin('towers', r.multiplier ?? 0, r.payout); } else sfx.curse();
+      noteResult('towers', r.payout ? r.multiplier ?? 0 : 0, !!r.payout);
     } else setRound(r as Round);
   }
   async function start(units = b.units) {

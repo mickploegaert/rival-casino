@@ -6,6 +6,7 @@ import { useWallet } from './Wallet';
 import { Icon, Btc } from './icons';
 import { ChatSidebar } from './Chat';
 import { Rewards, ProfileCard } from './Rewards';
+import { SearchModal } from './SearchBar';
 import { api, fmt } from '@/lib/client';
 import { isMuted, setMuted } from '@/lib/sound';
 import { ORIGINALS } from '@/lib/games';
@@ -27,12 +28,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [chat, setChat] = useState(false);
+  const [menu, setMenu] = useState(false); // phones: the sidebar as a drawer
   useEffect(() => {
     setCollapsed(stored('rival-sidebar', false));
     setChat(window.matchMedia('(min-width: 1440px)').matches && stored('rival-chat', true)); // below 1440px the chat is a drawer over the page
   }, []);
-  useEffect(() => { if (window.matchMedia('(max-width: 1439px)').matches) setChat(false); }, [path]);
-  const toggleSide = () => setCollapsed(c => (store('rival-sidebar', !c), !c));
+  useEffect(() => { if (window.matchMedia('(max-width: 1439px)').matches) setChat(false); setMenu(false); }, [path]);
+  const toggleSide = () => (window.matchMedia('(max-width: 767px)').matches ? setMenu(m => !m) : setCollapsed(c => (store('rival-sidebar', !c), !c)));
   const toggleChat = () => setChat(c => (store('rival-chat', !c), !c));
   const link = (href: string, label: string, icon: string) => (
     <Link key={href} href={href} className={`side-link ${path === href ? 'on' : ''}`} title={collapsed ? label : undefined} aria-current={path === href ? 'page' : undefined}>
@@ -55,7 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { favs } = usePersonal(path);
 
   return (
-    <div className={`shell ${collapsed ? 'collapsed' : ''} ${chat ? 'chat-open' : ''}`}>
+    <div className={`shell ${collapsed ? 'collapsed' : ''} ${chat ? 'chat-open' : ''} ${menu ? 'menu-open' : ''}`}>
       <TopBar onMenu={toggleSide} chat={chat} onChat={toggleChat} path={path} />
       <aside className="sidebar" aria-label="Main">
         <div className="side-pill">
@@ -68,6 +70,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="side-group"><p className="side-title">Originals</p>{ORIGINALS.map(g => link(`/games/${g.slug}`, g.name, g.slug))}</div>
             <div className="side-group">{link('/race', 'Ladder race', 'race')}{INSIDE.map(([h, l, i]) => link(h, l, i))}</div>
           </nav>
+          <button type="button" className="side-chest" onClick={() => dispatchEvent(new Event('rv:rewards'))} title="Daily chest and rakeback">
+            <img src="/games/3d/chest-open.webp" alt="" />
+            <span><b>Daily chest</b><small>Spin for up to $50,000</small></span>
+          </button>
         </div>
       </aside>
 
@@ -75,11 +81,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className={`main ${path === '/' ? 'home' : ''}`} id="main">{children}</main>
         <WinToasts />
         <ProfileCard />
+        <SearchModal />
         <Footer />
       </div>
 
       <ChatSidebar open={chat} onClose={toggleChat} />
       {chat && <div className="chat-scrim" onClick={toggleChat} />}
+      {menu && <div className="menu-scrim" onClick={() => setMenu(false)} />}
+      <nav className="bottom-bar" aria-label="Quick menu">
+        <button type="button" className={menu ? 'on' : ''} onClick={() => { setChat(false); setMenu(m => !m); }}><Icon name="menu" /><span>Menu</span></button>
+        <button type="button" onClick={() => dispatchEvent(new Event('rv:search'))}><Icon name="search" /><span>Search</span></button>
+        <Link href="/originals" className={section === 'originals' ? 'on' : ''}><Icon name="originals" /><span>Originals</span></Link>
+        <Link href="/casino" className={section === 'casino' ? 'on' : ''}><Icon name="casino" /><span>Casino</span></Link>
+        <button type="button" className={chat ? 'on' : ''} onClick={() => { setMenu(false); toggleChat(); }}><Icon name="chat" /><span>Chat</span></button>
+      </nav>
     </div>
   );
 }
@@ -89,6 +104,7 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
   const [muted, setM] = useState(false);
   const [msg, setMsg] = useState('');
   const [rewards, setRewards] = useState(false);
+  useEffect(() => { const on = () => (me ? setRewards(true) : join('register')); addEventListener('rv:rewards', on); return () => removeEventListener('rv:rewards', on); }, [me, join]);
   useEffect(() => setM(isMuted()), []);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
   async function refill() {
@@ -104,6 +120,7 @@ function TopBar({ onMenu, chat, onChat, path }: { onMenu: () => void; chat: bool
         {TOP_NAV.map(([h, l, i]) => <Link key={h} href={h} className={path === h ? 'on' : ''}><Icon name={i} size={18} />{l}</Link>)}
       </nav>
       <span className="grow" />
+      <button type="button" className="top-search" onClick={() => dispatchEvent(new Event('rv:search'))} aria-label="Search games (Ctrl+K)"><Icon name="search" size={18} /><span>Search</span><kbd>Ctrl K</kbd></button>
       {me && (
         <div className="wallet">
           <Btc />

@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { fmt } from '@/lib/client';
 import { Btc } from './icons';
 import { gameBySlug, artOf } from '@/lib/games';
-import type { Win } from '@/lib/winToast';
+import type { Win, Result } from '@/lib/winToast';
+import { Recent } from './games/kit';
 
 /** Every Original's win: the multiplier and payout card in the middle of the game screen (as on Stake). Off a game page, a small card bottom right. */
 export function WinToasts() {
@@ -22,7 +23,7 @@ export function WinToasts() {
   const num = (m: number) => (m >= 100 ? Math.round(m).toLocaleString('en') : m.toFixed(2));
   return (<>
     {wins.filter(w => w.stage?.isConnected).map(w => createPortal(
-      <div key={w.id} className="win-card" role="status"><b>{num(w.multiplier)}×</b><span><Btc size={16} />${fmt(w.payout)}</span></div>, w.stage!))}
+      <div key={w.id} className={`win-card ${w.multiplier > 1 ? '' : 'push'}`} role="status"><b>{num(w.multiplier)}×</b><span><Btc size={16} />${fmt(w.payout)}</span></div>, w.stage!))}
     <div className="win-toasts" aria-live="polite">
       {wins.filter(w => !w.stage?.isConnected).map(w => (
         <div key={w.id} className="win-toast" style={{ '--gc': gameBySlug(w.game)?.color ?? '#9565FF' } as React.CSSProperties}>
@@ -34,4 +35,18 @@ export function WinToasts() {
       ))}
     </div>
   </>);
+}
+
+/** The last 10 results of this game, top right of the board (Dice, Limbo and Bull Run draw their own; Crash shows its rounds). */
+export function RecentStrip({ game }: { game: string }) {
+  const [list, setList] = useState<Result[]>([]);
+  const [stage, setStage] = useState<Element | null>(null);
+  useEffect(() => {
+    setList([]);
+    const on = (e: Event) => { const r = (e as CustomEvent<Result>).detail; if (r.game !== game) return; setStage(document.querySelector('.game .stage')); setList(l => [r, ...l].slice(0, 10)); };
+    addEventListener('rival-result', on);
+    return () => removeEventListener('rival-result', on);
+  }, [game]);
+  if (!stage?.isConnected || !list.length) return null;
+  return createPortal(<Recent items={list.map(r => ({ id: r.id, v: `${r.multiplier >= 100 ? Math.round(r.multiplier) : r.multiplier.toFixed(2)}×`, win: r.win }))} />, stage);
 }

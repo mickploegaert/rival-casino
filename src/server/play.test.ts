@@ -309,6 +309,19 @@ test('rakeback pays 0.5% of new wagers once; the daily chest opens once a day', 
   const day = 20_000 * 86_400_000;
   const c = r.openChest(u.id, day, 999);
   assert.equal(c.index, r.CHEST.length - 1);
+  assert.equal(c.amount, c.base); // day 1 of a streak: no bonus
   assert.throws(() => r.openChest(u.id, day + 1000), /tomorrow/);
-  assert.equal(r.openChest(u.id, day + 86_400_000, 0).index, 0);
+  const d2 = r.openChest(u.id, day + 86_400_000, 0);
+  assert.deepEqual([d2.index, d2.streak, d2.amount], [0, 2, Math.floor(10_000 * 1.1)]);
+  assert.equal(r.openChest(u.id, day + 3 * 86_400_000, 0).streak, 1); // a missed day starts over
+});
+
+test('level-up rewards pay each new level once', async () => {
+  const r = await import('./rewards.ts');
+  const u = user('rewards_lv');
+  assert.throws(() => r.claimLevel(u.id), /next level/);
+  db.prepare('UPDATE users SET xp = ? WHERE id = ?').run(1000 * 100 * 9, u.id); // 9,000 xp = level 4 (1000·(L−1)² ≤ xp)
+  assert.equal(r.rewards(u.id).level, 4);
+  assert.equal(r.claimLevel(u.id).amount, r.levelReward(2) + r.levelReward(3) + r.levelReward(4));
+  assert.throws(() => r.claimLevel(u.id), /next level/);
 });

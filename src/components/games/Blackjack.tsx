@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBet, WagerInput, Proof, Err, ProfitField } from './kit';
 import { api, fmt, toUnits } from '@/lib/client';
 import { sfx } from '@/lib/sound';
-import { showWin } from '@/lib/winToast';
+import { showWin, noteResult } from '@/lib/winToast';
 import { CardFace, CardBack, RANKS, SUIT_CHARS } from './blackjack/CardArt';
 import { Felt } from './blackjack/Felt';
 
@@ -20,7 +20,6 @@ type View = {
 type Res = View & { done: boolean; balance?: number; payout?: number; multiplier?: number; nonce?: number };
 
 const label = (c: number) => `${RANKS[c % 13]}${SUIT_CHARS[Math.floor(c / 13) % 4]}`;
-const jitter = (a: number, b: number) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 
 /** A CSS time variable in ms (the CSS build may rewrite 170ms as .17s). */
 const ms = (el: Element, name: string) => { const v = getComputedStyle(el).getPropertyValue(name).trim(); return (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000); };
@@ -67,7 +66,7 @@ function Card({ c, hand, i, delay, sideways, hole, takeFrom, flipAt = 0 }: { c?:
     return () => clearTimeout(t);
   }, [c, up, fly, hole, flipAt]);
   const style = {
-    '--rot': sideways ? '90deg' : `${(jitter(hand, i) * 3 - 1.5).toFixed(2)}deg`, '--dx': `${(jitter(i, hand) * 6 - 3).toFixed(1)}px`,
+    '--rot': sideways ? '90deg' : '0deg', '--dx': '0px', // cards lie straight, as on Stake
     '--delay': `calc(${delay} * var(--bj-stagger))`,
   } as React.CSSProperties;
   return (
@@ -163,7 +162,8 @@ export default function Blackjack() {
       const stake = r.wager * r.hands.reduce((t, h) => t + h.bet, 0) + r.insured + (r.side.pair?.stake ?? 0) + (r.side.trio?.stake ?? 0);
       const bj = r.hands.length === 1 && outcome(r.hands[0], r, true)?.[0] === 'Blackjack';
       if (bj) { setNatural(true); sfx.blackjack(); }
-      if ((r.payout ?? 0) > stake) { if (!bj) sfx.cashout(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else sfx.chip();
+      if ((r.payout ?? 0) > stake) { if (!bj) sfx.cashout(); showWin('blackjack', r.multiplier ?? 0, r.payout ?? 0); } else if ((r.payout ?? 0) < stake) sfx.lose(); else { sfx.chip(); showWin('blackjack', 1, r.payout ?? 0, true); } // a push shows its card too
+      noteResult('blackjack', r.multiplier ?? 0, (r.payout ?? 0) > stake);
     };
     setTimeout(settle, wait);
     const h = r.hands[r.active];

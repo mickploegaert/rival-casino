@@ -1,5 +1,6 @@
 'use client';
 import { Missions } from './Missions';
+import { RecentStrip } from './WinToast';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { GameView } from './games/GameView';
@@ -41,6 +42,7 @@ export function GameFrame({ slug }: { slug: string }) {
     <div className="game-page" style={{ '--c': g.color } as React.CSSProperties}>
       <div className="game-frame" ref={frame}>
         <GameView slug={slug} />
+        {!['dice', 'limbo', 'bullrun', 'crash'].includes(slug) && <RecentStrip game={slug} />}
         <div className="game-bar">
           <div className="bar-left">
             <button type="button" className={panel === 'settings' ? 'on' : ''} aria-label="Settings" aria-pressed={panel === 'settings'} onClick={() => setPanel(p => (p === 'settings' ? '' : 'settings'))}><Icon name="settings" size={18} /></button>

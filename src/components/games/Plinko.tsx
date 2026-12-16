@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err } from './kit';
 import { x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
-import { showWin } from '@/lib/winToast';
+import { showWin, noteResult } from '@/lib/winToast';
 import { plinkoTable, PLINKO_RISKS, type Risk } from '@/games/plinko-table';
 
 const W = 400, TOP = 26, HOP = 120;
@@ -57,6 +57,7 @@ export default function Plinko() {
       setLast(ball.res);
       sfx.bucket(ball.res.multiplier);
       showWin('plinko', ball.res.multiplier, ball.res.payout);
+      noteResult('plinko', ball.res.multiplier, ball.res.multiplier >= 1);
     }
     setNow(t);
     raf.current = balls.current.length ? requestAnimationFrame(tick) : 0;
@@ -74,8 +75,8 @@ export default function Plinko() {
     return { wager: units, payout: r.payout };
   }
 
-  function pos(ball: Ball): [number, number] {
-    const p = Math.max(0, (now - ball.t0) / HOP);
+  function pos(ball: Ball, back = 0): [number, number] {
+    const p = Math.max(0, (now - back - ball.t0) / HOP);
     const i = Math.min(ball.pts.length - 2, Math.floor(p));
     const f = Math.min(1, p - i);
     const [x0, y0] = ball.pts[i], [x1, y1] = ball.pts[i + 1];
@@ -104,6 +105,7 @@ export default function Plinko() {
       </div>
       <div className="stage plinko">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Plinko board, ${rows} rows, ${risk} risk`}>
+          <defs><radialGradient id="pl-glow"><stop offset="0" stopColor="#d9c8ff" stopOpacity=".55" /><stop offset="1" stopColor="#9565ff" stopOpacity="0" /></radialGradient></defs>
           {Array.from({ length: rows }, (_, i) => Array.from({ length: i + 3 }, (_, j) => (
             <circle key={`${i}-${j}`} cx={W / 2 + (j - (i + 2) / 2) * S} cy={TOP + i * S} r={Math.max(2.2, S * 0.1)} fill="#C4AEFF" opacity=".75" />
           )))}
@@ -117,7 +119,17 @@ export default function Plinko() {
               </g>
             );
           })}
-          {balls.current.map(ball => { const [bx, by] = pos(ball); return <circle key={ball.id} cx={bx} cy={by} r={Math.max(4, S * 0.18)} fill="#fff" />; })}
+          {balls.current.map(ball => {
+            const r = Math.max(4, S * 0.18), [bx, by] = pos(ball);
+            // light trail: the ball's own path a few frames back, fading and shrinking
+            return (
+              <g key={ball.id}>
+                {[90, 70, 50, 32, 16].map((ms, k) => { const [tx, ty] = pos(ball, ms); return <circle key={ms} cx={tx} cy={ty} r={r * (0.45 + k * 0.1)} fill="#c4aeff" opacity={0.08 + k * 0.07} />; })}
+                <circle cx={bx} cy={by} r={r * 1.9} fill="url(#pl-glow)" />
+                <circle cx={bx} cy={by} r={r} fill="#fff" />
+              </g>
+            );
+          })}
         </svg>
       </div>
     </div>

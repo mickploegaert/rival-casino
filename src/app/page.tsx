@@ -3,6 +3,7 @@ import { Hero, HomeBackground } from '@/components/Hero';
 import { GameCard } from '@/components/GameCard';
 import { SlotRows } from '@/components/SlotLobby';
 import { useStats } from '@/components/Stats';
+import { LiveWins } from '@/components/Live';
 import { ORIGINALS } from '@/lib/games';
 
 export default function Home() {
@@ -11,6 +12,7 @@ export default function Home() {
     <div className="home-wrap">
       <HomeBackground />
       <Hero />
+      <LiveWins />
       <section className="originals-rise">
         <h2 className="wordmark">RIVAL <span>Originals</span></h2>
         <div className="game-grid originals-grid">

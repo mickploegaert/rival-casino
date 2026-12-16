@@ -92,6 +92,11 @@ export default function Crash() {
   if (snap?.phase !== 'running' && puffs.current.length && snap?.phase === 'betting') puffs.current = [];
   const spot = (c: number) => { const t = Math.log(c) / RATE; return { left: `${(t / maxT) * 100}%`, top: `${100 - ((c - 1) / (maxM - 1)) * 100}%` }; };
   const color = crashed ? '#ff6b73' : '#9565FF';
+  // Axes as on Stake: a few round multipliers up the side and seconds along the bottom, rescaling as the round grows.
+  const nice = (span: number, n: number) => [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].find(v => span / v <= n) ?? 10000;
+  const yStep = nice(maxM - 1, 4), xStep = nice(maxT, 5);
+  const yTicks = Array.from({ length: Math.floor((maxM - 1) / yStep) }, (_, k) => 1 + (k + 1) * yStep);
+  const xTicks = Array.from({ length: Math.floor(maxT / xStep) }, (_, k) => (k + 1) * xStep);
   const canCash = snap?.phase === 'running' && mine && mine.cashedAt === null && mine.payout === null;
 
   return (
@@ -123,6 +128,10 @@ export default function Crash() {
               <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </>}
           </svg>
+          <div className="crash-axes" aria-hidden="true">
+            {yTicks.map(v => <span key={`y${v}`} className="ax-y" style={{ top: `${100 - ((v - 1) / (maxM - 1)) * 100}%` }}>{v < 10 ? v.toFixed(1) : Math.round(v)}×</span>)}
+            {xTicks.map(v => <span key={`x${v}`} className="ax-x" style={{ left: `${(v / maxT) * 100}%` }}>{v}s</span>)}
+          </div>
           <div className="crash-sky" aria-hidden="true">
             {puffs.current.map(p => <i key={p.id} className="crash-puff" style={{ left: `${p.x}%`, top: `${p.y}%` }} />)}
             {snap?.bets.filter(p => p.cashedAt && p.cashedAt <= m).slice(-8).map(p => (

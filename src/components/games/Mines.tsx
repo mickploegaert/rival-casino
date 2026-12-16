@@ -4,7 +4,7 @@ import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitF
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
-import { showWin } from '@/lib/winToast';
+import { showWin, noteResult } from '@/lib/winToast';
 
 type Round = { wager: number; count: number; revealed: number[]; multiplier: number; next: number };
 type Res = Partial<Round> & { done: boolean; mines?: number[]; hit?: number; payout?: number; balance?: number; nonce?: number };
@@ -36,6 +36,7 @@ export default function Mines() {
       setEnd({ mines: r.mines ?? [], revealed, hit: r.hit, payout: r.payout ?? 0, count: c, multiplier: r.multiplier ?? 0 });
       setRound(null);
       r.payout ? (sfx.cashout(), showWin('mines', r.multiplier ?? 0, r.payout)) : sfx.boom();
+      noteResult('mines', r.payout ? r.multiplier ?? 0 : 0, !!r.payout);
     } else setRound(r as Round);
   }
 
