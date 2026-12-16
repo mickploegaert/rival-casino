@@ -29,9 +29,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [chat, setChat] = useState(false);
   useEffect(() => {
     setCollapsed(stored('rival-sidebar', false));
-    setChat(window.matchMedia('(min-width: 1100px)').matches && stored('rival-chat', true));
+    setChat(window.matchMedia('(min-width: 1440px)').matches && stored('rival-chat', true)); // below 1440px the chat is a drawer over the page
   }, []);
-  useEffect(() => { if (window.matchMedia('(max-width: 1099px)').matches) setChat(false); }, [path]);
+  useEffect(() => { if (window.matchMedia('(max-width: 1439px)').matches) setChat(false); }, [path]);
   const toggleSide = () => setCollapsed(c => (store('rival-sidebar', !c), !c));
   const toggleChat = () => setChat(c => (store('rival-chat', !c), !c));
   const link = (href: string, label: string, icon: string) => (

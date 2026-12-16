@@ -179,10 +179,6 @@ export function BetButton({ a, b, busy, label, once }: { a: ReturnType<typeof us
 }
 
 /** The result card in the middle of the board after a win (as on Stake): multiplier over the amount won. */
-export const WinCard = ({ multiplier, payout }: { multiplier: number; payout: number }) => (
-  <div className="win-card" role="status"><b>{x(multiplier)}</b><span><Btc size={16} />${fmt(payout)}</span></div>
-);
-
 /** Last results as pills, newest first, top right of the board (as on Stake). */
 export const Recent = ({ items }: { items: { id: number; v: string; win: boolean }[] }) => (
   <div className="recent" aria-label="Recent results">{items.map(r => <span key={r.id} className={r.win ? 'win' : ''}>{r.v}</span>)}</div>

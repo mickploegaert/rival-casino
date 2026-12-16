@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField } from './kit';
 import { Gem, Mine } from './icons';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -128,7 +128,6 @@ export default function Mines() {
             );
           })}
         </div>
-        {end && end.payout > 0 && <WinCard multiplier={end.multiplier} payout={end.payout} />}
         {end && !auto && <button type="button" className="ghost-corner left" onClick={() => start()} disabled={b.busy}>Repeat</button>}
         {end && !a.running && <button type="button" className="ghost-corner right" onClick={() => { clear(); if (auto) setSel([]); }}>Clear</button>}
         <span className="max-pill">Max multiplier {x(max)}</span>

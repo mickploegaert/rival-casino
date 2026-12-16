@@ -1435,3 +1435,28 @@ kbd { min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 5px;
 .tile.mine:not(.boom) .tw-fire path { animation-duration: 1s; }
 .tw-head { transform-box: fill-box; transform-origin: center; }
 .tile.boom .tw-head { animation: tw-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+/* Crash chart from the bottom-left corner of the stage (room on top for the history pills, on the right for the rocket) */
+.crash > svg, .crash-sky { inset: auto !important; left: 14px !important; top: 64px !important; width: calc(100% - 70px) !important; height: calc(100% - 78px) !important; }
+.crash > svg { overflow: visible; }
+.bjc.moved .bjc-flip { transition: none; } /* the split card is already face up while it slides */
+/* headline low on the art, just above Featured: the R emblem and the flags stay clear */
+.hero-copy { display: flex; flex-direction: column; justify-content: flex-end; padding-top: 0; padding-bottom: clamp(8px, 2vh, 24px); }
+.hero-copy h1 { text-shadow: 0 2px 18px rgba(6, 4, 20, 1), 0 0 3px rgba(6, 4, 20, 1); }
+@media (max-height: 860px) {
+  .home-img { background-position: center 8% !important; }
+  .hero-copy h1 { font-size: clamp(24px, 2.2vw, 32px); margin-bottom: 0; }
+  .hero-copy p { display: none; }
+}
+
+/* Monitors under 1440px: the chat slides over the page instead of taking a column, so games keep their width */
+@media (max-width: 1439px) {
+  .shell, .shell.chat-open { --chat: 0px; }
+  .chat { position: fixed; right: 0; top: 64px; bottom: 0; height: auto; z-index: var(--z-drawer); box-shadow: -20px 0 60px rgba(0, 0, 0, .5); }
+  .chat-open .chat-scrim { display: block; position: fixed; inset: 64px 0 0; z-index: calc(var(--z-drawer) - 1); background: rgba(5, 5, 8, .5); }
+}
+/* Low screens: the blackjack table keeps its shape but fits the height, so the buttons stay in view */
+.bj-table { width: min(100%, calc((100vh - 250px) * 1000 / 860)) !important; margin-inline: auto; }
+@media (max-height: 860px) { .stage { min-height: 420px; } }
+/* Big monitors: a little more room for the games */
+@media (min-width: 2200px) { .game-page, .wrap, .slots-section, .foot-grid, .foot-note { max-width: 1600px; } .shell.chat-open { --chat: 360px; } }

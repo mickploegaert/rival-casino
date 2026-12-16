@@ -159,7 +159,7 @@ export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => v
         {me && <div className="chat-tools">
           <button type="button" onClick={() => setText('/tip @')}>Tip</button>
           <button type="button" onClick={() => setText('/rain ')}>Rain</button>
-          <span className="chat-rules">Slow mode 3s · no begging</span>
+          <span className="chat-rules">Slow mode 3s · no links · no begging</span>
         </div>}
         {!me && <p className="chat-rules">Slow mode 3s · 200 characters · no begging</p>}
       </form>

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useBet, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
+import { useBet, WagerInput, Proof, Err, ProfitField } from './kit';
 import { api, fmt, toUnits } from '@/lib/client';
 import { sfx } from '@/lib/sound';
 import { showWin } from '@/lib/winToast';
@@ -30,14 +30,30 @@ const ms = (el: Element, name: string) => { const v = getComputedStyle(el).getPr
  * (--fx/--fy/--fs = offset and scale from the deck), then turns over once it has landed.
  * The hole card stays down until the dealer reveals it.
  */
-function Card({ c, hand, i, delay, sideways, hole }: { c?: number; hand: number; i: number; delay: number; sideways?: boolean; hole?: boolean }) {
+function Card({ c, hand, i, delay, sideways, hole, takeFrom, flipAt = 0 }: { c?: number; hand: number; i: number; delay: number; sideways?: boolean; hole?: boolean; takeFrom?: (c: number) => DOMRect | undefined; flipAt?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
   const [fly, setFly] = useState(false);
+  const [moved, setMoved] = useState(false);
   const landAt = useRef(0);
+  const last = useRef<DOMRect | null>(null);
+  const slide = (el: HTMLElement, from: DOMRect) => {
+    const to = el.getBoundingClientRect(), dx = from.left - to.left, dy = from.top - to.top;
+    if (Math.hypot(dx, dy) > 2) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .25, 1)' });
+  };
+  // A card that keeps its place in the DOM but moves (the hands spread out after a split) glides to its new spot.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.getAnimations().length) return;
+    if (last.current && landAt.current < performance.now()) slide(el, last.current);
+    last.current = el.getBoundingClientRect();
+  });
   useLayoutEffect(() => {
     const el = ref.current, deck = el?.closest('.bj-table')?.querySelector('.bj-deck');
     if (!el || !deck) return;
+    // The second card of a split pair: slides face up from where it lay into its new hand, no trip to the shoe.
+    const from = c !== undefined ? takeFrom?.(c) : undefined;
+    if (from) { setMoved(true); setUp(true); slide(el, from); landAt.current = performance.now() + 420; return; }
     const a = deck.getBoundingClientRect(), b = el.getBoundingClientRect();
     el.style.setProperty('--fx', `${a.left + a.width / 2 - (b.left + b.width / 2)}px`);
     el.style.setProperty('--fy', `${a.top + a.height / 2 - (b.top + b.height / 2)}px`);
@@ -47,15 +63,15 @@ function Card({ c, hand, i, delay, sideways, hole }: { c?: number; hand: number;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (c === undefined || up || (hole && !fly)) return;
-    const t = setTimeout(() => { setUp(true); sfx.flip(); }, Math.max(40, landAt.current - performance.now()));
+    const t = setTimeout(() => { setUp(true); sfx.flip(); }, Math.max(40, landAt.current - performance.now(), flipAt - performance.now()));
     return () => clearTimeout(t);
-  }, [c, up, fly, hole]);
+  }, [c, up, fly, hole, flipAt]);
   const style = {
     '--rot': sideways ? '90deg' : `${(jitter(hand, i) * 3 - 1.5).toFixed(2)}deg`, '--dx': `${(jitter(i, hand) * 6 - 3).toFixed(1)}px`,
     '--delay': `calc(${delay} * var(--bj-stagger))`,
   } as React.CSSProperties;
   return (
-    <div ref={ref} className={`bjc ${fly ? 'fly' : ''} ${sideways ? 'sideways' : ''} ${hole ? 'hole' : ''}`} style={style}>
+    <div ref={ref} data-c={c} className={`bjc ${fly ? 'fly' : ''} ${moved ? 'moved' : ''} ${sideways ? 'sideways' : ''} ${hole ? 'hole' : ''}`} style={style}>
       <div className={`bjc-flip ${up ? 'up' : ''}`}>
         <div className="bjc-face back"><CardBack /></div>
         <div className="bjc-face front">{c !== undefined && <CardFace c={c} />}</div>
@@ -79,17 +95,21 @@ const handPay = (h: Hand, v: View, o: string | undefined) =>
   !o ? 0 : o === 'Blackjack' ? v.wager * 2.5 : o === 'Win' ? v.wager * h.bet * 2 : o === 'Push' ? v.wager * h.bet : o === 'Surrendered' ? Math.floor(v.wager / 2) : 0;
 
 // Deal order on a fresh round: you, dealer, you, dealer (hole). Later cards come one after another.
-const orderIn = (v: View | null, who: 'p' | 'd', i: number) =>
-  v && v.hands.length === 1 && v.dealer.length <= 2 && i < 2 ? (who === 'p' ? i * 2 : i * 2 + 1) : who === 'd' ? Math.max(0, i - 1) * 1.5 + 1.5 : 0;
+const orderIn = (v: View | null, who: 'p' | 'd', i: number, hand = 0, dOff = 0) =>
+  v && v.hands.length === 1 && v.dealer.length <= 2 && i < 2 ? (who === 'p' ? i * 2 : i * 2 + 1)
+    : who === 'd' ? Math.max(0, i - 1) * 1.5 + 1.5 + dOff
+    : v && v.hands.length > 1 && i === 1 ? 2.5 + Math.max(0, hand - v.active) * 1.5 // after a split: the pair parts first, then each hand gets its card
+    : 0;
 // Same timings as --bj-deal / --bj-stagger / --bj-flip in globals.css.
 const TIMES = { normal: { deal: 420, stagger: 170, flip: 360 }, fast: { deal: 200, stagger: 80, flip: 180 } };
 /** How long until every card this response added is on the table and face up, so nothing gives the result away early. */
-function revealMs(old: View | null, r: View, fresh: boolean, fast: boolean) {
+function revealMs(old: View | null, r: View, fresh: boolean, fast: boolean, dOff = 0) {
   const t = fast ? TIMES.fast : TIMES.normal;
   let last = -1;
-  r.hands.forEach((h, hi) => h.cards.forEach((_, i) => { if (fresh || i >= (old?.hands[hi]?.cards.length ?? 0)) last = Math.max(last, orderIn(r, 'p', i)); }));
-  r.dealer.forEach((_, i) => { if (fresh || i >= (old?.dealer.length ?? 0)) last = Math.max(last, orderIn(r, 'd', i)); });
+  r.hands.forEach((h, hi) => h.cards.forEach((_, i) => { if (fresh || i >= (old?.hands[hi]?.cards.length ?? 0) || (r.hands.length > (old?.hands.length ?? 1) && i === 1)) last = Math.max(last, orderIn(r, 'p', i, hi)); }));
+  r.dealer.forEach((_, i) => { if (fresh || i >= (old?.dealer.length ?? 0)) last = Math.max(last, orderIn(r, 'd', i, 0, dOff)); });
   const holeTurns = !fresh && r.over && !old?.over; // the hole card flips in place before the dealer draws
+  if (holeTurns) last = Math.max(last, dOff);
   if (last < 0) return holeTurns ? t.flip + 80 : 0;
   return last * t.stagger + t.deal + t.flip + 80;
 }
@@ -109,6 +129,10 @@ export default function Blackjack() {
   const [shown, setShown] = useState<{ r: Res; round: number } | null>(null);
   const [natural, setNatural] = useState(false);
   const roundRef = useRef(0);
+  const splitFrom = useRef<{ c: number; r: DOMRect }[]>([]);
+  const dOff = useRef(0); // dealer delay (in staggers) after a split
+  const holeAt = useRef(0);
+  const takeFrom = (c: number) => { const k = splitFrom.current.findIndex(m => m.c === c); return k < 0 ? undefined : splitFrom.current.splice(k, 1)[0].r; };
 
   useEffect(() => { api<{ round: Res | null }>('/api/play?game=blackjack').then(r => { if (r.round) { prev.current = r.round; setV(r.round); setShown({ r: r.round, round: 0 }); } }).catch(() => {}); }, []);
   useEffect(() => { try { setFast(localStorage.getItem('rival-bj-fast') === '1'); } catch {} }, []);
@@ -119,10 +143,16 @@ export default function Blackjack() {
     const old = prev.current; prev.current = r;
     if (r.nonce !== undefined) setNonce(r.nonce);
     const fresh = body.action === 'start';
+    // Before a split shows: where each of your cards lies now, so the one that moves to the new hand can slide from there.
+    splitFrom.current = body.action === 'split' ? [...document.querySelectorAll<HTMLElement>('.bj-spot .bjc[data-c]')].map(el => ({ c: Number(el.dataset.c), r: el.getBoundingClientRect() })) : [];
     if (fresh) { roundRef.current += 1; setRound(roundRef.current); setNatural(false); }
     const thisRound = roundRef.current;
     setV(r);
-    const wait = revealMs(fresh ? null : old, r, fresh, fast);
+    // A split that ends the hand (split aces): the dealer waits until the new cards of both hands are down.
+    dOff.current = body.action === 'split' && r.over ? Math.max(...r.hands.map((_, hi) => orderIn(r, 'p', 1, hi))) + 1 : 0;
+    const tm = fast ? TIMES.fast : TIMES.normal;
+    holeAt.current = dOff.current ? performance.now() + dOff.current * tm.stagger + tm.deal : 0;
+    const wait = revealMs(fresh ? null : old, r, fresh, fast, dOff.current);
     const newCards = r.hands.reduce((t, h) => t + h.cards.length, 0) + r.dealer.length - (old && body.action !== 'start' ? old.hands.reduce((t, h) => t + h.cards.length, 0) + old.dealer.length : 0);
     for (let k = 0; k < Math.min(newCards, 6); k++) setTimeout(sfx.deal, k * (fast ? 60 : 120));
     if (fresh && r.balance !== undefined) b.wallet.setBalance(r.balance); // the bet leaves the wallet straight away
@@ -172,7 +202,7 @@ export default function Blackjack() {
 
   const staked = v ? v.wager * v.hands.reduce((t, h) => t + h.bet, 0) + v.insured + (v.side.pair?.stake ?? 0) + (v.side.trio?.stake ?? 0) : b.units;
   const single = (v?.hands.length ?? 1) === 1;
-  const order = (who: 'p' | 'd', i: number) => orderIn(v, who, i);
+  const order = (who: 'p' | 'd', i: number, hand = 0) => orderIn(v, who, i, hand, who === 'd' ? dOff.current : 0);
 
   return (
     <div className="game">
@@ -197,13 +227,12 @@ export default function Blackjack() {
           <Felt />
           <div className="bj-shoe" aria-hidden="true"><div className="bj-deck"><CardBack /><CardBack /><CardBack /></div></div>
           {natural && <div key={`bj${round}`} className="bj-natural" aria-hidden="true"><b>Blackjack!</b></div>}
-          {s?.done && (s.payout ?? 0) > staked && <WinCard key={round} multiplier={s.multiplier ?? 0} payout={s.payout ?? 0} />}
 
           <div className="bj-dealer">
             <div className="bj-hand-row">
               <div className="bj-cards">
                 {/* one list, so the hole card stays the same element and turns over where it lies */}
-                {v && (v.over ? v.dealer : [v.dealer[0], undefined]).map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} />)}
+                {v && (v.over ? v.dealer : [v.dealer[0], undefined]).map((c, i) => <Card key={`${round}-d${i}`} c={c} hand={9} i={i} delay={order('d', i)} hole={i === 1} flipAt={i === 1 ? holeAt.current : 0} />)}
               </div>
               {s && <span key={round} className="bj-total">{s.dealerTotal}</span>}
             </div>
@@ -220,7 +249,7 @@ export default function Blackjack() {
                 <div key={hi} className={`bj-spot ${active ? 'active' : ''} ${o ? o[1] : ''}`}>
                   <div className="bj-hand-row">
                     <div className="bj-cards">
-                      {h?.cards.map((c, i) => <Card key={`${round}-p${hi}-${i}`} c={c} hand={hi} i={i} delay={order('p', i)} sideways={h.doubled && i === 2} />)}
+                      {h?.cards.map((c, i) => <Card key={`${round}-${c}-${h.cards.indexOf(c) === i ? '' : i}`} c={c} hand={hi} i={i} delay={order('p', i, hi)} sideways={h.doubled && i === 2} takeFrom={takeFrom} />)}
                     </div>
                     {sh && <span key={round} className={`bj-total ${o ? o[1] : ''}`}>{sh.soft && sh.total < 21 ? `${sh.total - 10}/${sh.total}` : sh.total}</span>}
                   </div>

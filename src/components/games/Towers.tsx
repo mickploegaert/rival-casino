@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField, WinCard } from './kit';
+import { useBet, useAuto, AutoFields, BetButton, WagerInput, Proof, Err, ProfitField } from './kit';
 import { Chest, Skull } from './towers/Items';
 import { api, fmt, x } from '@/lib/client';
 import { sfx } from '@/lib/sound';
@@ -123,7 +123,6 @@ export default function Towers() {
             );
           })}
         </div>
-        {end && end.payout > 0 && <WinCard key={nonce} multiplier={end.multiplier} payout={end.payout} />}
       </div>
     </div>
   );

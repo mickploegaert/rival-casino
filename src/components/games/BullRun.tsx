@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useBet, WagerInput, Proof, Err, ProfitField, WinCard, Recent } from './kit';
+import { useBet, WagerInput, Proof, Err, ProfitField, Recent } from './kit';
 import { Market, type Pt, type Pos } from './bullrun/Market';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { Btc } from '../icons';
@@ -160,7 +160,6 @@ export default function BullRun() {
         <div className="bull-board">
           <Market feed={feed} pos={pos} />
           {news && <p key={news.id} className={`bull-news ${news.mood}`}><b>BREAKING</b>{news.text}</p>}
-          {end && !end.bust && (end.multiplier ?? 0) > 1 && <WinCard key={nonce} multiplier={end.multiplier ?? 0} payout={end.payout ?? 0} />}
           {end?.bust && <div className="bull-liq" key={nonce}>Liquidated</div>}
         </div>
       </div>

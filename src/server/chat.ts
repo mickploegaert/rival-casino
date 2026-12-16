@@ -1,4 +1,4 @@
-// Public chat: signed-in only, slow mode, a mute for begging, reports hide a message.
+// Public chat: signed-in only, slow mode, links removed, a mute for begging, reports hide a message.
 import { db, tx, UserError } from './db.ts';
 import { ledger } from './account.ts';
 import { levelOf } from '../lib/levels.ts';
@@ -6,13 +6,16 @@ import { levelOf } from '../lib/levels.ts';
 export const SLOW_MODE_MS = 3000;
 export const MAX_LEN = 200;
 export const REPORTS_TO_HIDE = 3;
-export const ANNOUNCEMENT = 'Welcome to RIVAL. Virtual credits only, 18+. Begging for tips or rain = 30 minute mute.';
+export const ANNOUNCEMENT = 'Welcome to RIVAL. Virtual credits only, 18+. No links. Begging for tips or rain = 30 minute mute.';
 
 // No word filter, as on Duel: people say what they want. Begging for tips or rain is the one thing that gets a mute.
 export const BEG_MUTE_MS = 30 * 60_000;
 // shortcut: an English/Dutch phrase list; a determined beggar can reword, then reports still hide the message.
 const BEGGING = /\b(tip|tips|tipp?\s*me|rain|spare|send|give|gimme|drop|borrow|lend|loan|geef|stuur)\b[^.?!]{0,30}\b(me|pls|plz|please|alsjeblieft|aub|some|credits?|money|coins?|bucks?|\$)\b|\b(can|could|pls|plz|please|kan|mag)\b[^.?!]{0,20}\b(get|have|krijgen|hebben)\b[^.?!]{0,20}\b(tip|credits?|money|coins?|geld|some)\b|\b(i'?m|im|ben)\s+(broke|blut)\b[^.?!]{0,30}\b(help|tip|pls|plz|please)\b|\bbeg(ging)?\b/i;
 export const isBegging = (t: string) => BEGGING.test(t);
+// Links stay blocked (phishing, other casinos); words are free.
+const LINKS = /\b(https?:\/\/|www\.)\S+|\b\S+\.(com|net|org|io|gg|nl|xyz|be|co|me|bet|casino)\b(\/\S*)?/gi;
+export const clean = (t: string) => t.replace(LINKS, '[link removed]');
 
 type Row = { id: number; uid: number; avatar_at: number; name: string; text: string; kind: string; meta: string | null; wagered: number; reply_to: number | null; reply_name: string | null; reply_text: string | null; created_at: number };
 export type Msg = Omit<Row, 'meta' | 'wagered' | 'uid' | 'avatar_at'> & { meta: Record<string, unknown> | null; level: number; color: string; avatar: string | null };
@@ -77,7 +80,7 @@ export function hiddenSince(ids: number[]) {
 }
 
 export function post(userId: number, raw: unknown, replyTo: unknown, now = Date.now()) {
-  const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  const text = clean(String(raw ?? '').replace(/\s+/g, ' ').trim());
   if (!text) throw new UserError('Type a message first');
   if (text.length > MAX_LEN) throw new UserError(`Keep it under ${MAX_LEN} characters`);
   const reply = Number.isInteger(replyTo) ? (replyTo as number) : null;

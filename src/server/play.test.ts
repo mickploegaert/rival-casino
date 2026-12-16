@@ -153,6 +153,7 @@ test('refill adds 10,000 credits every time, through the ledger', () => {
 test('chat: no word filter, begging mutes for 30 minutes, slow mode, replies and reports', async () => {
   const chat = await import('./chat.ts');
   const [a, b, c, d] = ['chat_a', 'chat_b', 'chat_c', 'chat_d'].map(user);
+  assert.equal(chat.clean('what the fuck, see www.scam.com and scam.gg/x'), 'what the fuck, see [link removed] and [link removed]');
   for (const t of ['tip me pls', 'can i get some credits', 'anyone rain me plz', 'geef me geld aub', 'im broke help']) assert.ok(chat.isBegging(t), t);
   for (const t of ['what the fuck, gg', 'nice tip of the day', 'i want to play some mines', 'send it to 100x']) assert.ok(!chat.isBegging(t), t);
   const e = user('chat_e');

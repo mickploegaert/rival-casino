@@ -75,8 +75,8 @@ export default function Crash() {
 
   // Curve: time on x, multiplier on y; the axes grow with the round.
   const T = snap?.phase === 'betting' ? 0 : Math.log(m) / RATE;
-  const maxT = Math.max(8, T * 1.15);
-  const maxM = Math.max(2, m * 1.15);
+  const maxT = Math.max(5, T * 1.25); // the head sits at 80% of the width, so the line always runs from the corner across the screen
+  const maxM = Math.max(1.8, 1 + (m - 1) * 1.3);
   const pts = Array.from({ length: 41 }, (_, i) => {
     const t = (T * i) / 40;
     return `${(t / maxT) * 100},${100 - ((Math.exp(RATE * t) - 1) / (maxM - 1)) * 100}`;
@@ -88,7 +88,7 @@ export default function Crash() {
   const slope = ((RATE * Math.exp(RATE * T)) / (maxM - 1)) * sh / (sw / maxT);
   const angle = snap?.phase === 'betting' ? -35 : -Math.atan(slope) * 180 / Math.PI;
   // smoke trail: a puff every few frames behind the rocket, each fades out in CSS
-  if (snap?.phase === 'running' && clock - (puffs.current.at(-1)?.id ?? 0) > 70) puffs.current = [...puffs.current.filter(p => clock - p.id < 1400), { id: clock, x: px - (135 * Math.cos(angle * Math.PI / 180)) / Math.max(1, sw - 48) * 100, y: py - (135 * Math.sin(angle * Math.PI / 180)) / Math.max(1, sh - 48) * 100 }];
+  if (snap?.phase === 'running' && clock - (puffs.current.at(-1)?.id ?? 0) > 70) puffs.current = [...puffs.current.filter(p => clock - p.id < 1400), { id: clock, x: px - (135 * Math.cos(angle * Math.PI / 180)) / Math.max(1, sw - 56) * 100, y: py - (135 * Math.sin(angle * Math.PI / 180)) / Math.max(1, sh - 64) * 100 }];
   if (snap?.phase !== 'running' && puffs.current.length && snap?.phase === 'betting') puffs.current = [];
   const spot = (c: number) => { const t = Math.log(c) / RATE; return { left: `${(t / maxT) * 100}%`, top: `${100 - ((c - 1) / (maxM - 1)) * 100}%` }; };
   const color = crashed ? '#ff6b73' : '#9565FF';
@@ -132,7 +132,7 @@ export default function Crash() {
             ))}
             {crashed
               ? <span key={snap?.id} className="crash-head" style={{ left: `${px}%`, top: `${py}%` }}><Boom /></span>
-              : <span className="crash-head" style={snap?.phase === 'betting' ? { left: '30%', top: '78%' } : { left: `${px}%`, top: `${py}%`, transform: `rotate(${angle}deg)` }}>
+              : <span className="crash-head" style={snap?.phase === 'betting' ? { left: '6%', top: '88%' } : { left: `${px}%`, top: `${py}%`, transform: `rotate(${angle}deg)` }}>
                   <span className="crash-rot" style={{ transform: `rotate(${snap?.phase === 'betting' ? -35 : 0}deg)` }}><Rocket /></span>
                 </span>}
           </div>
